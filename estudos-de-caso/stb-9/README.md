@@ -6,14 +6,14 @@ Despacho econômico do Sistema-Teste Brasileiro de 9 Barras: duas usinas, oito l
 
 ## Modelo
 
-$$
+```math
 \begin{aligned}
 \min\ & 350\,P_{G1} + 120\,P_{G2} \\
 \text{s.a.}\ & P_{Gi} - P_{Di} = \sum_{j} P_{ij}(\theta), \quad i = 1,\dots,9 \\
 & 0 \le P_{G1} \le 250, \quad 0 \le P_{G2} \le 200 \\
 & S_{ij} \le S_{ij}^{\max}
 \end{aligned}
-$$
+```
 
 A rede é representada pelo fluxo de potência AC com tensões fixas em 1,00 pu, resolvido por Newton-Raphson.
 

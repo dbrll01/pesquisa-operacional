@@ -6,11 +6,13 @@ Duas usinas atendem uma cidade de 100 MW por uma rede de três barras. G1 custa 
 
 ## Modelo
 
-Para cada linha $ij$, o fluxo e a perda dependem da diferença de ângulo entre as barras:
+Para cada linha $`ij`$, o fluxo e a perda dependem da diferença de ângulo entre as barras:
 
-$$f_{ij} = b_{ij}\,\mathrm{sen}(\theta_i-\theta_j) \qquad p_{ij} = g_{ij}\,[1-\cos(\theta_i-\theta_j)]$$
+```math
+f_{ij} = b_{ij}\,\mathrm{sen}(\theta_i-\theta_j) \qquad p_{ij} = g_{ij}\,[1-\cos(\theta_i-\theta_j)]
+```
 
-O objetivo é minimizar $1300\,G_1 + 1500\,G_2$, com balanço de potência em cada barra e limites de linhas e usinas. O seno e o cosseno tornam o problema não linear.
+O objetivo é minimizar $`1300\,G_1 + 1500\,G_2`$, com balanço de potência em cada barra e limites de linhas e usinas. O seno e o cosseno tornam o problema não linear.
 
 ## Resultado
 

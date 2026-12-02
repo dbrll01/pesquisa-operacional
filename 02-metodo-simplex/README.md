@@ -6,9 +6,9 @@ A rede do tema 01 ganha uma terceira usina, a diesel, e limites apertados nas li
 
 ## Modelo
 
-Com $G_3 = 100 - G_1 - G_2$, minimizar o custo equivale a maximizar a economia em relação ao diesel:
+Com $`G_3 = 100 - G_1 - G_2`$, minimizar o custo equivale a maximizar a economia em relação ao diesel:
 
-$$
+```math
 \begin{aligned}
 \max\ & z = 700\,G_1 + 500\,G_2 \\
 \text{s.a.}\ & G_1 + G_2 \le 100 \\
@@ -16,7 +16,7 @@ $$
 & G_1 + 2\,G_2 \le 170 \\
 & G_1, G_2 \ge 0
 \end{aligned}
-$$
+```
 
 ## Resultado
 

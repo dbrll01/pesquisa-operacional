@@ -6,11 +6,15 @@ Três produtos dividem um armazém de 1.000 m². Os lotes econômicos calculados
 
 ## Modelo
 
-$$\min \sum_i \left(\frac{D_i S_i}{Q_i} + \frac{h_i Q_i}{2}\right) \quad \text{s.a.} \quad \sum_i a_i Q_i \le W$$
+```math
+\min \sum_i \left(\frac{D_i S_i}{Q_i} + \frac{h_i Q_i}{2}\right) \quad \text{s.a.} \quad \sum_i a_i Q_i \le W
+```
 
-A condição de ótimo do lagrangiano dá o lote em função de $\lambda$, encontrado por bisseção:
+A condição de ótimo do lagrangiano dá o lote em função de $`\lambda`$, encontrado por bisseção:
 
-$$Q_i(\lambda) = \sqrt{\frac{2 D_i S_i}{h_i + 2\lambda a_i}}$$
+```math
+Q_i(\lambda) = \sqrt{\frac{2 D_i S_i}{h_i + 2\lambda a_i}}
+```
 
 ## Resultado
 
@@ -20,7 +24,7 @@ $$Q_i(\lambda) = \sqrt{\frac{2 D_i S_i}{h_i + 2\lambda a_i}}$$
 | Corte proporcional | 1.000 m² | R$ 22.250,00 |
 | **Ótimo com Lagrange** | **1.000 m²** | **R$ 21.761,82** |
 
-$\lambda$ = R$ 7,81 por m² ao ano: é quanto o custo cai com 1 m² a mais de armazém.
+$`\lambda`$ = R$ 7,81 por m² ao ano: é quanto o custo cai com 1 m² a mais de armazém.
 
 ## Arquivos
 

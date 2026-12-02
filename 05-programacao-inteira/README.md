@@ -6,7 +6,7 @@ Um produto com demanda que varia de mês a mês e um armazém onde cabem 500 uni
 
 ## Modelo
 
-$$
+```math
 \begin{aligned}
 \min\ & \sum_{t=1}^{6} (S\,y_t + h\,I_t) \\
 \text{s.a.}\ & I_t = I_{t-1} + x_t - d_t, \quad I_0 = 0 \\
@@ -14,7 +14,7 @@ $$
 & x_t \le M_t\,y_t \\
 & x_t, I_t \ge 0, \quad y_t \in \{0,1\}
 \end{aligned}
-$$
+```
 
 ## Resultado
 

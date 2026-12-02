@@ -6,18 +6,18 @@ Mesmo problema do tema 02, com outra pergunta: em vez de quanto cada usina gera,
 
 ## Modelo
 
-$$
+```math
 \begin{aligned}
 \min\ & w = 100\,y_1 + 612\,y_2 + 170\,y_3 \\
 \text{s.a.}\ & y_1 + 9\,y_2 + y_3 \ge 700 \\
 & y_1 + y_2 + 2\,y_3 \ge 500 \\
 & y_1, y_2, y_3 \ge 0
 \end{aligned}
-$$
+```
 
 ## Resultado
 
-A solução é $y = (475,\ 25,\ 0)$, com o mesmo valor ótimo do primal (R$ 62.800/h).
+A solução é $`y = (475,\ 25,\ 0)`$, com o mesmo valor ótimo do primal (R$ 62.800/h).
 
 | Alteração | Variação do custo |
 |---|---:|
