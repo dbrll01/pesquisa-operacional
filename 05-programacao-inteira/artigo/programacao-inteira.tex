@@ -1,0 +1,233 @@
+% Compila com pdfLaTeX (por exemplo, no Overleaf), junto com a pasta figuras/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\usepackage{icomma}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  frame=lines,numbers=left,numberstyle=\tiny\color{gray},breaklines=true,showstringspaces=false,
+  commentstyle=\color{gray!70!black}\itshape,keywordstyle=\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+           {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {Á}{{\'A}}1 {É}{{\'E}}1
+           {Ó}{{\'O}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1 {·}{{\textperiodcentered}}1 {²}{{\textsuperscript{2}}}1 {°}{{\textdegree}}1 {Â}{{\^A}}1
+           {–}{{--}}1 {É}{{\'E}}1 {Ç}{{\c C}}1 {Ã}{{\~A}}1}
+\title{Programação inteira}
+\author{Daniel Brasileiro}
+\date{Dezembro de 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Um produto com demanda mensal variável é pedido a um fornecedor e guardado num armazém limitado. Decidir em quais meses pedir é um problema de programação inteira mista, resolvido por branch and bound em cinco problemas lineares. O plano ótimo custa R\$~2.000 no semestre, contra R\$~2.250 do lote econômico fixo, e o custo em função do espaço é uma escada.
+\end{abstract}
+
+\section{Introdução}
+No tema anterior (multiplicador de Lagrange), um armazém de 1.000~m² dividia o espaço entre três produtos com demanda constante, e a pergunta era quanto pedir de cada vez. Aqui a demanda varia de mês a mês, e aparece uma segunda pergunta: em quais meses pedir.
+
+A quantidade pode ser qualquer número. Já o pedido acontece ou não acontece. Essa decisão de sim ou não muda o tipo do problema, que passa a ser de programação inteira.
+
+
+\section{O problema}
+Para isolar essa decisão, deixei só o produto C no armazém. É uma simplificação em relação ao tema 04, em que os três produtos dividiam o espaço. Cada unidade de C ocupa 2~m², então cabem 500 unidades.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figuras/armazem.png}
+\caption{O armazém com o produto C, a demanda mensal e as decisões em aberto.}\label{fig:6}
+\end{figure}
+Os custos são os mesmos do tema anterior: R\$~500 por pedido e R\$~15 por unidade guardada por ano, ou R\$~1,25 por mês. A demanda do semestre soma 1.200 unidades, metade das 2.400 anuais do tema 04, mas agora distribuída de forma desigual.
+
+O custo de guardar é cobrado sobre o que sobra no fim de cada mês. O estoque consumido ao longo do próprio mês também custa, R\$~750 no semestre com consumo uniforme, mas esse valor é igual em qualquer plano e não afeta a decisão. Por isso ficou fora das contas.
+
+
+\section{Duas regras simples}
+A primeira regra é pedir todo mês exatamente a demanda do mês. Nada sobra, mas são seis pedidos. A segunda é usar o lote econômico do tema 04, de 400 unidades, e pedir sempre que o estoque não cobrir o mês.
+
+\begin{table}[H]
+\centering\small
+\caption{Duas regras simples.}\label{tab:11}
+\begin{tabular}{llrrr}
+\toprule
+Regra & Meses com pedido & Pedidos & Guardar & Custo total \\
+\midrule
+Pedir todo mês & 1, 2, 3, 4, 5, 6 & R\$~3.000 & R\$~0 & R\$~3.000 \\
+Lote fixo de 400~un (lote econômico) & 1, 2, 4 & R\$~1.500 & R\$~750 & R\$~2.250 \\
+\bottomrule
+\end{tabular}
+\end{table}
+O lote econômico reduz o custo de R\$~3.000 para R\$~2.250. Só que ele foi calculado para demanda constante, e aqui ela vai de 100 a 400 unidades por mês.
+
+
+\section{O modelo}
+Para cada mês $t$ há três variáveis: a quantidade recebida $x_t$, o estoque no fim do mês $I_t$ e a decisão de pedir $y_t$, que vale 1 se houver pedido e 0 se não houver.
+
+\begin{equation}\label{eq:1}
+\begin{aligned}
+\min \quad & \sum_{t=1}^{6} \left( S\, y_t + h\, I_t \right) \\
+\text{s.a.} \quad & I_t = I_{t-1} + x_t - d_t, \qquad I_0 = 0 \\
+& I_{t-1} + x_t \le 500 \\
+& x_t \le M_t\, y_t \\
+& x_t,\ I_t \ge 0, \quad y_t \in \{0, 1\}
+\end{aligned}
+\end{equation}
+A primeira restrição é o balanço de estoque, a segunda é o espaço do armazém. A terceira liga a quantidade à decisão: com $y_t = 0$, nada pode chegar; com $y_t = 1$, pode chegar até $M_t$. O valor de $M_t$ é a maior quantidade que faria sentido receber naquele mês, ou seja, o menor entre as 500 unidades que cabem e a demanda que ainda falta atender:
+
+\begin{equation}\label{eq:2}
+M_t = \min \left( 500,\ \sum_{k=t}^{6} d_k \right)
+\end{equation}
+Tudo é linear, exceto a exigência de que $y_t$ seja 0 ou 1.
+
+
+\section{Ignorando a exigência}
+Uma ideia natural é esquecer por um momento que $y_t$ precisa ser inteiro e deixá-lo assumir qualquer valor entre 0 e 1. Isso se chama relaxação linear, e o resultado é um problema linear comum, como os dos temas 02 e 03. Como o estoque inicial é zero, o pedido do mês 1 é obrigatório e já entra fixado.
+
+\begin{table}[H]
+\centering\small
+\caption{Relaxação linear: pedidos fracionados, R\$~1.675. Meio pedido não existe: os meses 2 e 3 precisam virar 0 ou 1.}\label{tab:21}
+\begin{tabular}{lrrrr}
+\toprule
+Mês & Demanda & Recebe & Limite $M_t$ & $y_t$ = recebe / $M_t$ \\
+\midrule
+1 & 400~un & 400~un & 500 & 1 (fixado) \\
+2 & 200~un & 200~un & 500 & 0,4 \\
+3 & 100~un & 100~un & 500 & 0,2 \\
+4 & 300~un & 500~un & 500 & 1 \\
+5 & 100~un & 0 & 200 & 0 \\
+6 & 100~un & 0 & 100 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+A relaxação custa R\$~1.675, mas usa 0,4 pedido no mês 2 e 0,2 pedido no mês 3. Ela paga R\$~200 por um pedido que custa R\$~500. O plano não pode ser executado.
+
+Ainda assim, o número é útil. A relaxação tem mais liberdade que o problema real, então nenhum plano de verdade pode custar menos que R\$~1.675. Esse valor é um limite inferior.
+
+
+\section{Arredondar não resolve}
+O passo seguinte parece óbvio: arredondar.
+
+Arredondando para o inteiro mais próximo, 0,4 e 0,2 viram zero, e sobram os pedidos dos meses 1 e 4. O pedido do mês 1 teria de cobrir os três primeiros meses: 700 unidades, ou 1.400~m². Não cabe.
+
+Arredondando para cima, os pedidos ficam nos meses 1, 2, 3 e 4. Cabe, e custa R\$~2.375, mais que os R\$~2.250 do lote fixo. O arredondamento deu um plano inviável num caso e um plano caro no outro.
+
+
+\section{Branch and bound}
+Como só os meses 2 a 6 estão em aberto, existem $2^5 = 32$ combinações de sim e não. Dá para testar todas. Mas o número dobra a cada mês adicional: com 36~meses seriam mais de 34 bilhões. O branch and bound chega ao ótimo sem precisar visitar todas.
+
+O método resolve a relaxação, escolhe uma decisão fracionada e divide o problema em dois: um com essa decisão fixada em 0, outro com ela fixada em 1. Cada parte é resolvida de novo como problema linear. Um ramo é encerrado em três situações:
+
+\begin{itemize}
+  \item o problema ficou inviável;
+  \item a solução saiu inteira, e portanto é um plano de verdade;
+  \item o limite inferior do ramo já é pior que o melhor plano inteiro encontrado.
+\end{itemize}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figuras/arvore.png}
+\caption{Árvore do branch and bound. Cada caixa é um problema linear resolvido.}\label{fig:32}
+\end{figure}
+A raiz é a relaxação de R\$~1.675. Entre as decisões fracionadas, escolhi a mais próxima de $1/2$, a do mês 2.
+
+Sem pedido no mês 2, o pedido do mês 1 teria de cobrir pelo menos 600 unidades, e cabem 500. Ramo encerrado. Com pedido no mês 2, o limite inferior sobe para R\$~1.975 e só o mês 3 continua fracionado.
+
+Sem pedido no mês 3, todas as decisões saem inteiras, com custo de R\$~2.000. É o primeiro plano executável da árvore. Com pedido no mês 3, o custo mínimo é R\$~2.375, pior que o plano já encontrado. Não há mais ramos abertos, e isso prova que R\$~2.000 é o ótimo.
+
+\begin{table}[H]
+\centering\small
+\caption{Os cinco problemas resolvidos.}\label{tab:36}
+\begin{tabular}{llrl}
+\toprule
+Nó & Decisões fixadas & Custo mínimo & Situação \\
+\midrule
+0 & nenhuma & R\$~1.675 & meses 2 e 3 fracionados: divide no mês 2 \\
+1 & mês 2 = não & -- & inviável: 600~un no mês 1, cabem 500 \\
+2 & mês 2 = sim & R\$~1.975 & mês 3 fracionado: divide no mês 3 \\
+\textbf{3} & \textbf{mês 2 = sim, mês 3 = não} & \textbf{R\$~2.000} & \textbf{solução inteira: ótimo} \\
+4 & mês 2 = sim, mês 3 = sim & R\$~2.375 & acima de R\$~2.000: descartado \\
+\bottomrule
+\end{tabular}
+\end{table}
+Foram cinco problemas lineares. Para conferir, calculei também os 32 planos, um por um: 11 são viáveis, o melhor custa R\$~2.000 e o segundo melhor, R\$~2.250.
+
+
+\section{O resultado}
+\begin{table}[H]
+\centering\small
+\caption{Plano ótimo: pedidos nos meses 1, 2 e 4. Espaço no início do mês, logo depois da chegada do pedido.}\label{tab:39}
+\begin{tabular}{lrrrrr}
+\toprule
+Mês & Demanda & Recebe & Espaço ocupado & Sobra no fim & Custo \\
+\midrule
+1 & 400~un & 400~un & 800~m² & 0 & R\$~500 \\
+2 & 200~un & 300~un & 600~m² & 100~un & R\$~625 \\
+3 & 100~un & -- & 200~m² & 0 & R\$~0 \\
+4 & 300~un & 500~un & 1.000~m² & 200~un & R\$~750 \\
+5 & 100~un & -- & 400~m² & 100~un & R\$~125 \\
+6 & 100~un & -- & 200~m² & 0 & R\$~0 \\
+\midrule
+\textbf{Total} & \textbf{1.200~un} & \textbf{1.200~un} &  &  & \textbf{R\$~2.000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+São três pedidos, que custam R\$~1.500, mais R\$~500 de estoque. No mês 4 o armazém fica cheio, com 1.000~m² ocupados.
+
+\begin{table}[H]
+\centering\small
+\caption{Custo do semestre em cada plano.}\label{tab:41}
+\begin{tabular}{llrr}
+\toprule
+Plano & Meses com pedido & Custo & Diferença \\
+\midrule
+Pedir todo mês & 1 a 6 & R\$~3.000 & +R\$~1.000 \\
+Relaxação arredondada para cima & 1, 2, 3, 4 & R\$~2.375 & +R\$~375 \\
+Lote fixo de 400~un & 1, 2, 4 & R\$~2.250 & +R\$~250 \\
+\textbf{Ótimo inteiro} & \textbf{1, 2, 4} & \textbf{R\$~2.000} & \textbf{--} \\
+Sem limite de espaço & 1, 4 & R\$~1.875 & não cabe \\
+\bottomrule
+\end{tabular}
+\end{table}
+O plano ótimo pede nos mesmos meses que o lote fixo: 1, 2 e 4. A diferença está nas quantidades. O lote fixo recebe 400 unidades nas três vezes; o ótimo recebe 400, 300 e 500, cada uma na medida do que falta até o pedido seguinte. Só isso economiza R\$~250 no semestre.
+
+
+\section{Quanto vale 1~m² a mais}
+No tema 04, o multiplicador $\lambda$ dizia quanto o custo caía com 1~m² a mais de armazém. Aqui essa pergunta tem outra resposta. Resolvi o problema para vários tamanhos de armazém:
+
+\begin{table}[H]
+\centering\small
+\caption{Custo ótimo para cada tamanho de armazém. Com menos de 800~m², a demanda do mês 1 não cabe.}\label{tab:45}
+\begin{tabular}{lllr}
+\toprule
+Armazém & Cabem & Meses com pedido & Custo do semestre \\
+\midrule
+800 a 999~m² & 400 a 499~un & 1, 2, 4 e mais um (5 ou 6) & R\$~2.250 \\
+\textbf{1.000 a 1.399~m²} & \textbf{500 a 699~un} & \textbf{1, 2, 4} & \textbf{R\$~2.000} \\
+1.400~m² ou mais & 700~un ou mais & 1, 4 & R\$~1.875 \\
+\bottomrule
+\end{tabular}
+\end{table}
+O custo não desce aos poucos, desce em degraus. Com 1.000~m², um metro quadrado a mais não economiza nada. Nem 399 a mais. Com 400~m² a mais, o pedido do mês 1 passa a cobrir os três primeiros meses, um pedido inteiro desaparece e o custo cai R\$~125 no semestre.
+
+Isso é típico da programação inteira. O preço sombra e o multiplicador de Lagrange medem o efeito de uma variação pequena, e uma decisão de sim ou não não responde a variações pequenas. Para saber se vale ampliar o armazém, é preciso resolver o problema de novo com o tamanho novo.
+
+
+\section{Fechamento}
+A programação inteira entra quando parte das decisões não pode ser fracionada: fazer ou não um pedido, abrir ou não um depósito, ligar ou não uma usina. A relaxação linear dá um limite, mas arredondá-la pode levar a um plano inviável ou caro. O branch and bound usa esse limite para descartar ramos inteiros e, no fim, provar que o plano encontrado é o melhor.
+
+No tema seguinte, o mesmo problema dos seis meses será resolvido por outro caminho. Em vez de dividir as decisões em ramos, a programação dinâmica resolve o problema mês a mês, aproveitando o que já foi calculado. É a ideia do algoritmo de Wagner-Whitin.
+
+
+\begin{thebibliography}{9}
+\bibitem{r0} LAND, A. H.; DOIG, A. G. An automatic method of solving discrete programming problems. \emph{Econometrica}, v. 28, n. 3, p. 497-520, 1960.
+\bibitem{r1} POCHET, Y.; WOLSEY, L. A. \emph{Production planning by mixed integer programming}. New York: Springer, 2006.
+\bibitem{r2} WOLSEY, L. A. \emph{Integer programming}. 2. ed. Hoboken: Wiley, 2020.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,305 @@
+% Compila com pdfLaTeX (por exemplo, no Overleaf), junto com a pasta figuras/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\usepackage{icomma}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  frame=lines,numbers=left,numberstyle=\tiny\color{gray},breaklines=true,showstringspaces=false,
+  commentstyle=\color{gray!70!black}\itshape,keywordstyle=\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+           {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {Á}{{\'A}}1 {É}{{\'E}}1
+           {Ó}{{\'O}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1 {·}{{\textperiodcentered}}1 {²}{{\textsuperscript{2}}}1 {°}{{\textdegree}}1 {Â}{{\^A}}1
+           {–}{{--}}1 {É}{{\'E}}1 {Ç}{{\c C}}1 {Ã}{{\~A}}1}
+\title{Despacho econômico do Sistema-Teste Brasileiro de 9 Barras (STB-9)}
+\author{Daniel Brasileiro}
+\date{Novembro de 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Este estudo determina o despacho econômico do Sistema-Teste Brasileiro de 9 Barras (STB-9) considerando as perdas ativas da rede, os limites das unidades geradoras e a capacidade de linhas e transformadores. A rede é representada pelo fluxo de potência AC com módulos de tensão fixos em 1,00~pu e resolvida pelo método de Newton-Raphson. O despacho ótimo leva a usina G2 ao seu limite de 200~MW e ajusta G1 em 128,71~MW, com perdas de 3,71~MW e custo de R\$~69.048,23/h. A análise inclui fatores de penalidade, custo marginal por barra, contingências N-1 e a sensibilidade ao nível de carga. O critério N-1 no limite normal exige reduzir G2 para 199,32~MW, a um custo adicional de R\$~154,78/h, e deixa de ter solução a partir de 377,2~MW de carga.
+\end{abstract}
+
+\section{Introdução}
+O despacho econômico define quanto cada unidade geradora deve produzir para atender a carga com o menor custo de operação. Em uma rede real, essa decisão não pode ignorar o caminho da energia: parte da potência gerada é dissipada nas linhas, e cada linha tem uma capacidade máxima. O problema passa a ser, portanto, uma otimização com restrições físicas da rede.
+
+O sistema estudado é o STB-9, um sistema-teste de 9 barras com dados para os programas do CEPEL (Anarede, Flupot, Anatem e Anafas). Os objetivos são:
+
+\begin{itemize}
+  \item formular o despacho econômico com perdas reais e limites de geração e transmissão;
+  \item resolver o problema e validar o modelo da rede contra o caso base do Anarede;
+  \item comparar o despacho ótimo com o despacho sem perdas e com o despacho de mínimas perdas;
+  \item calcular os fatores de penalidade e o custo marginal em cada barra;
+  \item verificar a segurança do ponto ótimo diante da perda de qualquer linha (critério N-1);
+  \item avaliar como o resultado muda com o nível de carga.
+\end{itemize}
+
+\section{O sistema STB-9}
+O STB-9 tem uma única área elétrica com topologia em malha. Duas usinas, G1 na barra 1 e G2 na barra 2, geram em 13,8~kV e se conectam à rede de 230~kV por transformadores elevadores de tape fixo. A rede de 230~kV tem oito linhas de circuito simples e cinco barras de carga, que somam 325~MW e 153~Mvar. A base do sistema é 100~MVA. As Tabelas~\ref{tab:barras} e~\ref{tab:ramos} resumem os dados usados.
+
+\begin{table}[H]
+\centering\small
+\caption{Dados de barras, cargas e geradores.}\label{tab:barras}
+\begin{tabular}{lllrrrr}
+\toprule
+Barra & Tipo & $V_n$ [kV] & $P_D$ [MW] & $Q_D$ [Mvar] & $P_{G}^{\max}$ [MW] & $c$ [R\$/MWh] \\
+\midrule
+1 (G1) & Referência & 13,8 & -- & -- & 250 & 350 \\
+2 (G2) & PV & 13,8 & -- & -- & 200 & 120 \\
+3, 4 & PQ & 230 & -- & -- & -- & -- \\
+5 & PQ & 230 & 55 & 27 & -- & -- \\
+6 & PQ & 230 & 37 & 18 & -- & -- \\
+7 & PQ & 230 & 68 & 45 & -- & -- \\
+8 & PQ & 230 & 90 & 35 & -- & -- \\
+9 & PQ & 230 & 75 & 28 & -- & -- \\
+\midrule
+Total &  &  & 325 & 153 & 450 &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering\small
+\caption{Dados de ramos na base de 100~MVA (arquivo do Anarede).}\label{tab:ramos}
+\begin{tabular}{cclrrrr}
+\toprule
+De & Para & Tipo & $r$ [\%] & $x$ [\%] & $B_{sh}$ [Mvar] & $S_{\max}$ [MVA] \\
+\midrule
+1 & 3 & Transformador & 0 & 5,34 & 0 & 300 \\
+2 & 4 & Transformador & 0 & 7,68 & 0 & 230 \\
+3 & 5 & Linha & 1,70 & 9,20 & 15,8 & 200 \\
+3 & 8 & Linha & 1,00 & 8,50 & 17,6 & 200 \\
+4 & 7 & Linha & 0,90 & 7,90 & 16,2 & 200 \\
+5 & 7 & Linha & 3,20 & 16,10 & 30,6 & 200 \\
+6 & 4 & Linha & 0,85 & 7,20 & 14,9 & 200 \\
+6 & 8 & Linha & 1,10 & 8,40 & 25,6 & 200 \\
+7 & 9 & Linha & 1,19 & 10,08 & 20,9 & 200 \\
+8 & 9 & Linha & 3,90 & 17,00 & 35,8 & 200 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize As linhas suportam sobrecarga de até 10\% por 60~min e os transformadores, de até 10\% por 30~min.
+\end{table}
+
+\section{Formulação}
+
+\subsection{Modelo da rede}
+Com os módulos de tensão fixos em 1,00~pu, o fluxo de potência ativa em um ramo depende apenas da diferença angular $\theta_{ij} = \theta_i - \theta_j$ entre as barras:
+
+\begin{equation}\label{eq:fluxo}
+P_{ij} = g_{ij}\,(1 - \cos\theta_{ij}) + b_{ij}\,\sin\theta_{ij},\qquad g_{ij} = \frac{r_{ij}}{r_{ij}^2 + x_{ij}^2},\quad b_{ij} = \frac{x_{ij}}{r_{ij}^2 + x_{ij}^2}
+\end{equation}
+Somando os fluxos nos dois sentidos, obtém-se a perda ativa do ramo, que só existe quando há resistência:
+
+\begin{equation}\label{eq:perdas}
+P^{\,\mathrm{perdas}}_{ij} = P_{ij} + P_{ji} = 2\,g_{ij}\,(1 - \cos\theta_{ij})
+\end{equation}
+A potência reativa não é uma variável de decisão neste modelo, mas é necessária para calcular o carregamento em MVA. Ela inclui metade da susceptância shunt da linha em cada extremidade:
+
+\begin{equation}\label{eq:reativo}
+Q_{ij} = b_{ij}\,(1 - \cos\theta_{ij}) - g_{ij}\,\sin\theta_{ij} - \frac{B^{sh}_{ij}}{2},\qquad S_{ij} = \sqrt{P_{ij}^2 + Q_{ij}^2}
+\end{equation}
+
+\subsection{Problema de otimização}
+O despacho econômico minimiza o custo de geração sujeito ao balanço de potência em cada barra, aos limites dos geradores e à capacidade dos ramos:
+
+\begin{equation}\label{eq:problema}
+\begin{aligned}\min\;\; & C = 350\,P_{G1} + 120\,P_{G2} \quad [\text{R\$/h}]\\\text{s.a.}\;\; & P_{Gi} - P_{Di} = \textstyle\sum_{j \in \Omega_i} P_{ij}(\theta), \quad i = 1, \dots, 9\\& 0 \le P_{G1} \le 250~\text{MW}, \quad 0 \le P_{G2} \le 200~\text{MW}\\& S_{ij} \le S_{ij}^{\max}, \quad \theta_1 = 0\end{aligned}
+\end{equation}
+em que $\Omega_i$ é o conjunto de barras ligadas à barra $i$. As perdas aparecem implicitamente: a soma das gerações é a carga mais as perdas da Equação~\eqref{eq:perdas}.
+
+
+\subsection{Condições de otimalidade}
+Para geradores que não estão em seus limites, a condição de ótimo é a equação de coordenação: o custo incremental de cada usina, corrigido pelo seu fator de penalidade $FP_i$, é igual ao custo marginal do sistema $\lambda$:
+
+\begin{equation}\label{eq:coord}
+c_i \cdot FP_i = \lambda, \qquad FP_i = \frac{1}{1 - \partial P_L / \partial P_{Gi}}
+\end{equation}
+Como G1 está na barra de referência, $FP_1 = 1$ e $\lambda = c_1 = $ R\$~350/MWh. Um gerador com $c_i \cdot FP_i < \lambda$ deve gerar o máximo possível; a diferença é o multiplicador de Lagrange da sua restrição de capacidade, ou seja, quanto valeria 1~MW a mais de capacidade.
+
+
+\section{Método de solução}
+Para um valor dado de $P_{G2}$, o fluxo de potência resolve os ângulos $\theta_2, \dots, \theta_9$ pelo método de Newton-Raphson, e G1, na barra de referência, fecha o balanço com a carga e as perdas:
+
+\begin{equation}\label{eq:newton}
+J\,\Delta\theta = -\Delta P, \qquad J_{ij} = \frac{\partial P_i}{\partial \theta_j}, \qquad \Delta P_i = P_i(\theta) - (P_{Gi} - P_{Di})
+\end{equation}
+A tolerância adotada é de $10^{-9}$~pu, e o jacobiano é calculado por diferenças finitas. Com isso, o custo vira uma função de uma única variável, $C(P_{G2})$, avaliada por varredura e por derivada numérica. O despacho de mínimas perdas é obtido por busca de seção áurea, e as contingências N-1 retiram uma linha de cada vez. Os transformadores elevadores ficam fora dessa lista, porque a perda de um deles isola a usina correspondente.
+
+Toda a implementação foi feita em Python puro, sem bibliotecas externas (pasta \texttt{src/}). Para validar o modelo da rede, o caso base do Anarede foi reproduzido: com $P_{G2} = 150$~MW, o modelo calcula $P_{G1} = 178,95$~MW, contra 178,7~MW do Anarede. A pequena diferença vem da hipótese de tensão fixa em 1,00~pu, já que no Anarede as tensões variam entre 1,007 e 1,035~pu.
+
+
+\section{Resultados}
+
+\subsection{Despacho ótimo}
+G2 custa menos que um terço de G1 e por isso é despachada até o limite de 200~MW. G1 complementa a carga e as perdas com 128,71~MW. A Tabela~\ref{tab:comp} compara o resultado com outros critérios.
+
+\begin{table}[H]
+\centering\small
+\caption{Comparação de despachos para a carga de 325~MW.}\label{tab:comp}
+\begin{tabular}{lrrrr}
+\toprule
+Despacho & $P_{G1}$ [MW] & $P_{G2}$ [MW] & Perdas [MW] & Custo [R\$/h] \\
+\midrule
+Sem perdas (ordem de mérito) & 125,00 & 200,00 & -- & 67.750,00 \\
+\textbf{Ótimo econômico com perdas} & \textbf{128,71} & \textbf{200,00} & \textbf{3,71} & \textbf{69.048,23} \\
+Ótimo com segurança N-1 & 129,38 & 199,32 & 3,71 & 69.203,01 \\
+Mínimas perdas & 141,10 & 187,58 & 3,68 & 71.894,45 \\
+Caso base do Anarede & 178,95 & 150,00 & 3,95 & 80.632,03 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Desprezar as perdas subestima o custo em R\$~1.298,23/h: os 3,71~MW dissipados na rede precisam ser gerados por G1, a usina marginal. A Figura~\ref{fig:rede} mostra os fluxos no ponto ótimo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth]{figuras/fig_rede.png}
+\caption{Fluxos de potência ativa no despacho ótimo. As linhas 4--7 e 6--4, em laranja, escoam toda a geração de G2 e formam o par crítico na análise N-1.}\label{fig:rede}
+\end{figure}
+O fator de penalidade de G2 é $FP_2 = 1,0047$: cada MW gerado em G2 substitui 0,9953~MW de G1, porque uma pequena parte se perde no caminho. Pela Equação~\eqref{eq:coord},
+
+\begin{equation}\label{eq:mu}
+\frac{\partial C}{\partial P_{G2}} = c_2 + c_1\,\frac{\partial P_{G1}}{\partial P_{G2}} = 120 - 350 \times 0,9953 = -228,37~\text{R\$/MWh}
+\end{equation}
+O sinal negativo confirma que aumentar G2 ainda reduziria o custo. G2 está limitada apenas pela sua capacidade, que tem valor marginal de R\$~228,37/h por MW. Mesmo corrigido pelas perdas, o custo de G2 ($120 \times 1,0047 = 120,56$~R\$/MWh) continua muito abaixo de $\lambda = 350$~R\$/MWh.
+
+
+\subsection{Custo e perdas em função de G2}
+A Figura~\ref{fig:custo} mostra a varredura de $P_{G2}$ entre 0 e 200~MW. O custo cai quase linearmente, cerca de R\$~230/h por MW transferido de G1 para G2. As perdas têm um mínimo em $P_{G2} = 187,58$~MW, com 3,680~MW, apenas 29~kW abaixo do ótimo econômico. Esse despacho, porém, custa R\$~2.846,21/h a mais: minimizar perdas e minimizar custo são objetivos diferentes, e neste sistema o custo é dominado pela diferença de preço entre as usinas, não pelas perdas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth]{figuras/fig_custo.png}
+\caption{Custo total (à esquerda) e perdas ativas (à direita) em função da geração de G2, com G1 fechando o balanço.}\label{fig:custo}
+\end{figure}
+
+\subsection{Fluxos e carregamentos}
+\begin{table}[H]
+\centering\small
+\caption{Fluxos e carregamentos no despacho ótimo ($P$ medido na barra de origem).}\label{tab:ramos_ot}
+\begin{tabular}{llrrrrr}
+\toprule
+Ramo & Tipo & $P$ [MW] & Perdas [MW] & $S$ [MVA] & Limite [MVA] & Carreg. [\%] \\
+\midrule
+1--3 & Transformador & 128,71 & 0,000 & 128,79 & 300 & 42,9 \\
+2--4 & Transformador & 200,00 & 0,000 & 200,60 & 230 & 87,2 \\
+3--5 & Linha & 57,13 & 0,568 & 59,57 & 200 & 29,8 \\
+3--8 & Linha & 71,58 & 0,516 & 73,14 & 200 & 36,6 \\
+4--7 & Linha & 117,45 & 1,247 & 118,53 & 200 & 59,3 \\
+5--7 & Linha & 1,56 & 0,001 & 15,69 & 200 & 7,8 \\
+6--4 & Linha & $-$81,96 & 0,584 & 83,84 & 200 & 41,9 \\
+6--8 & Linha & 44,96 & 0,225 & 48,36 & 200 & 24,2 \\
+7--9 & Linha & 49,77 & 0,297 & 51,99 & 200 & 26,0 \\
+8--9 & Linha & 25,80 & 0,271 & 34,70 & 200 & 17,3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Nenhum ramo está congestionado no caso base. O mais carregado é o transformador 2--4, com 87,2\% da capacidade, porque escoa toda a geração de G2. Entre as linhas, a 4--7 leva 59,3\%. O sinal negativo em 6--4 indica que o fluxo vai da barra 4 para a 6. A linha 5--7 praticamente não transporta potência ativa, pois as barras 5 e 7 estão quase no mesmo ângulo.
+
+
+\subsection{Custo marginal por barra}
+O custo marginal na barra $k$ é quanto custa atender 1~MW a mais de carga naquela barra. Como G2 está no limite, esse MW vem de G1, e o custo inclui as perdas adicionais no caminho:
+
+\begin{equation}\label{eq:cmo}
+CMO_k = c_1\,\frac{\partial P_{G1}}{\partial P_{Dk}}
+\end{equation}
+\begin{table}[H]
+\centering\small
+\caption{Ângulos e custo marginal por barra no despacho ótimo.}\label{tab:cmo}
+\begin{tabular}{lrrrr}
+\toprule
+Barra & Carga [MW] & $\theta$ [graus] & Fator de perdas & CMO [R\$/MWh] \\
+\midrule
+1 & -- & 0,000 & 1,0000 & 350,00 \\
+2 & -- & 7,009 & 0,9953 & 348,37 \\
+3 & -- & $-$3,941 & 1,0000 & 350,00 \\
+4 & -- & $-$1,826 & 0,9953 & 348,37 \\
+5 & 55 & $-$7,041 & 1,0194 & 356,80 \\
+6 & 37 & $-$5,269 & 1,0075 & 352,63 \\
+7 & 68 & $-$7,191 & 1,0191 & 356,69 \\
+8 & 90 & $-$7,465 & 1,0153 & 355,36 \\
+9 & 75 & $-$10,098 & 1,0334 & 361,70 \\
+\bottomrule
+\end{tabular}
+\end{table}
+O custo marginal varia de R\$~348,37/MWh nas barras 2 e 4 até R\$~361,70/MWh na barra 9, a mais distante eletricamente de G1 e a de maior defasagem angular. Nas barras 2 e 4 ele é menor que o custo de G1: uma carga ali reduz o fluxo que sai de G2 e, com ele, as perdas. Esse é o princípio dos preços nodais: sem congestionamento, a diferença de custo entre as barras vem só das perdas.
+
+
+\subsection{Segurança N-1}
+\begin{table}[H]
+\centering\small
+\caption{Contingências simples no despacho ótimo, sem redespacho.}\label{tab:n1}
+\begin{tabular}{lrrlrr}
+\toprule
+Linha fora & Perdas [MW] & $P_{G1}$ [MW] & Linha mais carregada & $S$ [MVA] & Carreg. [\%] \\
+\midrule
+3--5 & 6,20 & 131,20 & 4--7 & 150,10 & 75,0 \\
+3--8 & 8,36 & 133,36 & 3--5 & 135,49 & 67,7 \\
+4--7 & 12,87 & 137,87 & 6--4 & 200,67 & \textbf{100,3} \\
+5--7 & 3,71 & 128,71 & 4--7 & 119,38 & 59,7 \\
+6--4 & 6,64 & 131,64 & 4--7 & 200,55 & \textbf{100,3} \\
+6--8 & 4,38 & 129,38 & 4--7 & 163,67 & 81,8 \\
+7--9 & 6,03 & 131,03 & 6--4 & 114,07 & 57,0 \\
+8--9 & 4,00 & 129,00 & 4--7 & 134,12 & 67,1 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize Limite normal de 200~MVA e de emergência de 220~MVA por até 60~min.
+\end{table}
+A única violação aparece no par 4--7 e 6--4. Essas linhas são as duas saídas da barra 4, por onde passam os 200~MW de G2. Se uma delas sai, a outra assume praticamente toda a geração e chega a 100,3\% do limite normal. A sobrecarga fica dentro do limite de emergência de 110\%, mas não atende ao critério N-1 no limite normal. A perda da linha 4--7 é também a que mais eleva as perdas, que vão a 12,87~MW, porque a energia de G2 precisa dar a volta pela malha.
+
+Para eliminar a violação basta reduzir G2 para 199,32~MW e compensar com G1. O despacho seguro custa R\$~69.203,01/h, ou seja, R\$~154,78/h a mais que o ótimo sem restrição de segurança. Esse é o custo do critério N-1 no ponto de operação estudado.
+
+
+\subsection{Sensibilidade ao nível de carga}
+Para avaliar a robustez do resultado, todas as cargas foram multiplicadas por um fator $k$ entre 0,8 e 1,3, mantendo o fator de potência. A Tabela~\ref{tab:sens} resume os resultados.
+
+\begin{table}[H]
+\centering\small
+\caption{Sensibilidade do despacho ao nível de carga (G2 = 200~MW).}\label{tab:sens}
+\begin{tabular}{rrrrrrrr}
+\toprule
+$k$ & Carga & $P_{G1}$ & Perdas & Custo [R\$/h] & $CMO_9$ & N-1 [\%] & $P_{G2}$ seguro \\
+\midrule
+0,8 & 260,0 & 62,82 & 2,82 & 45.987,39 & 355,49 & 100,3 & 199,32 \\
+0,9 & 292,5 & 95,66 & 3,16 & 57.481,38 & 358,57 & 100,3 & 199,32 \\
+1,0 & 325,0 & 128,71 & 3,71 & 69.048,23 & 361,70 & 100,3 & 199,32 \\
+1,1 & 357,5 & 161,97 & 4,47 & 80.688,84 & 364,86 & 100,3 & 199,32 \\
+1,2 & 390,0 & 195,44 & 5,44 & 92.404,16 & 368,07 & 104,6 & sem solução \\
+1,3 & 422,5 & 229,13 & 6,63 & 104.195,21 & 371,33 & 123,9 & sem solução \\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize Potências em MW e $CMO_9$ (custo marginal na barra 9) em R\$/MWh. N-1: maior carregamento entre todas as contingências simples, em relação ao limite normal.
+\end{table}
+Até 110\% da carga, a restrição ativa é sempre a mesma: o par 4--7 e 6--4, que limita G2 a 199,32~MW independentemente da carga, já que depende só da geração de G2. Acima disso surge um segundo gargalo, no sentido oposto: a perda da linha 3--8 obriga toda a geração de G1 a sair pela linha 3--5, que passa a ficar sobrecarregada. Aliviar a 3--5 exige mais G2, e aliviar o par 4--7 e 6--4 exige menos G2.
+
+A partir de 377,2~MW ($k = 1,161$), as duas exigências se tornam incompatíveis e não existe despacho que atenda ao critério N-1 no limite normal. Com 390~MW, a sobrecarga de 104,6\% ainda cabe no limite de emergência; com 422,5~MW ela chega a 123,9\% e ultrapassa também esse limite. Nessa faixa, a operação segura depende de reforço da transmissão (por exemplo, um segundo circuito 3--5 ou 4--7), de uma terceira fonte próxima das cargas ou de corte de carga. A capacidade de geração não é o limitante: mesmo com 422,5~MW de carga, G1 precisa de apenas 229,13~MW dos seus 250~MW.
+
+
+\section{Conclusões}
+\begin{itemize}
+  \item O despacho ótimo é $P_{G1} = 128,71$~MW e $P_{G2} = 200$~MW, com perdas de 3,71~MW e custo de R\$~69.048,23/h. A usina mais barata opera no limite e a mais cara fecha o balanço.
+  \item As perdas acrescentam R\$~1.298,23/h ao custo calculado sem perdas. São pequenas (1,1\% da carga), mas são pagas pela usina marginal, a mais cara.
+  \item Minimizar perdas e minimizar custo levam a despachos diferentes: o de mínimas perdas economiza 29~kW e custa R\$~2.846,21/h a mais.
+  \item O custo marginal varia entre R\$~348,37 e R\$~361,70/MWh conforme a barra, por efeito das perdas.
+  \item O ponto ótimo viola levemente o critério N-1 no par de linhas 4--7 e 6--4. Reduzir G2 para 199,32~MW resolve a violação a um custo de R\$~154,78/h.
+  \item Acima de 377,2~MW de carga, não há despacho N-1 seguro no limite normal, por causa de dois gargalos opostos. O sistema precisa de reforço de transmissão antes de precisar de mais geração.
+\end{itemize}
+\textbf{Limitações.} O modelo fixa os módulos de tensão em 1,00~pu, uma hipótese de modelagem. Com isso, não representa os limites de potência reativa dos geradores nem o efeito da tensão sobre as perdas. Os custos são lineares, e os transformadores, sem resistência, não têm perdas. Um fluxo de potência ótimo completo, como o do Flupot, removeria essas simplificações.
+
+
+\begin{thebibliography}{9}
+\bibitem{r0} CEPEL. \emph{Sistema-Teste Brasileiro de 9 Barras (STB-9)}: dados e casos para Anarede, Flupot, Anatem e Anafas.
+\bibitem{r1} MONTICELLI, A. \emph{Fluxo de carga em redes de energia elétrica}. São Paulo: Edgard Blücher, 1983.
+\bibitem{r2} WOOD, A. J.; WOLLENBERG, B. F.; SHEBLÉ, G. B. \emph{Power Generation, Operation, and Control}. 3. ed. Hoboken: Wiley, 2014.
+\bibitem{r3} SAADAT, H. \emph{Power System Analysis}. 3. ed. PSA Publishing, 2010.
+\end{thebibliography}
+\end{document}

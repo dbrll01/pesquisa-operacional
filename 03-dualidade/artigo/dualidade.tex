@@ -1,0 +1,249 @@
+% Compila com pdfLaTeX (por exemplo, no Overleaf), junto com a pasta figuras/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\usepackage{icomma}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  frame=lines,numbers=left,numberstyle=\tiny\color{gray},breaklines=true,showstringspaces=false,
+  commentstyle=\color{gray!70!black}\itshape,keywordstyle=\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+           {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {Á}{{\'A}}1 {É}{{\'E}}1
+           {Ó}{{\'O}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1 {·}{{\textperiodcentered}}1 {²}{{\textsuperscript{2}}}1 {°}{{\textdegree}}1 {Â}{{\^A}}1
+           {–}{{--}}1 {É}{{\'E}}1 {Ç}{{\c C}}1 {Ã}{{\~A}}1}
+\title{Dualidade e preços sombra}
+\author{Daniel Brasileiro}
+\date{Novembro de 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+O dual do despacho com linhas limitadas dá um preço a cada restrição: 475 para o espaço deixado pelo diesel, 25 para a linha 1--3 e 0 para a linha 2--3. Os preços são conferidos resolvendo o problema de novo, explicam o custo marginal de R\$~1.525/MWh na cidade e coincidem com os multiplicadores das condições KKT.
+\end{abstract}
+
+\section{Introdução}
+No tema anterior, o simplex encontrou o despacho de menor custo em dois pivôs. Mas o último tableau deixou dois números sem explicação na linha z: 475 e 25.
+
+Eles não são um detalhe do cálculo. Respondem a uma pergunta diferente da que o simplex resolveu: em vez de ``quanto cada usina deve gerar?'', respondem ``quanto vale cada restrição?''.
+
+Todo problema linear tem um problema irmão, chamado \textbf{dual}, que faz exatamente essa segunda pergunta. Os dois chegam ao mesmo valor ótimo, e a solução de um carrega informação econômica sobre o outro.
+
+
+\section{O problema de partida}
+O exemplo é o mesmo do tema 02 (método simplex): três barras, três usinas e uma cidade de 100~MW, com as linhas que chegam à cidade limitadas a 36~MW (1--3) e 80~MW (2--3).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{figuras/rede.png}
+\caption{O sistema de três usinas, com os dados de cada linha e de cada barra.}\label{fig:7}
+\end{figure}
+Como G3 = 100 $-$ G1 $-$ G2, o problema fica com duas variáveis. Maximizar a economia em relação ao diesel é o mesmo que minimizar o custo:
+
+\begin{equation}\label{eq:1}
+\begin{aligned}
+\max \quad & z = 700\,G_1 + 500\,G_2 \\
+\text{s.a.} \quad & G_1 + G_2 \le 100 & & \text{(G3 não pode ser negativa)} \\
+& 9\,G_1 + G_2 \le 612 & & \text{(linha 1–3 até 36 MW)} \\
+& G_1 + 2\,G_2 \le 170 & & \text{(linha 2–3 até 80 MW)} \\
+& G_1, G_2 \ge 0
+\end{aligned}
+\end{equation}
+O ótimo foi G1 = 64~MW, G2 = 36~MW e G3 = 0, com economia de R\$~62.800/h, ou seja, custo de R\$~137.200/h. A linha 1--3 terminou no limite, e a linha 2--3 com 16~MW de folga.
+
+Daqui em diante, esse problema é chamado de \textbf{primal}.
+
+
+\section{O problema dual}
+O dual se monta com três regras:
+
+\begin{itemize}
+  \item cada restrição do primal vira uma variável do dual, o seu \textbf{preço} ($y_1$, $y_2$, $y_3$)
+  \item cada variável do primal vira uma restrição do dual
+  \item o que era máximo vira mínimo, e o lado direito das restrições vira o objetivo
+\end{itemize}
+Aplicando ao nosso problema:
+
+\begin{equation}\label{eq:2}
+\begin{aligned}
+\min \quad & w = 100\,y_1 + 612\,y_2 + 170\,y_3 \\
+\text{s.a.} \quad & y_1 + 9\,y_2 + y_3 \ge 700 & & \text{(G1)} \\
+& y_1 + y_2 + 2\,y_3 \ge 500 & & \text{(G2)} \\
+& y_1, y_2, y_3 \ge 0
+\end{aligned}
+\end{equation}
+
+\subsection{Como ler o dual}
+Imagine alguém que queira ``comprar'' do operador os recursos do sistema: o espaço deixado pelo diesel (restrição 1) e a capacidade das duas linhas (restrições 2 e 3). Essa pessoa precisa dar um preço a cada recurso.
+
+Cada MW de G1 consome 1 unidade do primeiro recurso, 9 do segundo e 1 do terceiro, e economiza R\$~700/h. Para o operador aceitar abrir mão desse MW, os recursos que ele consome têm que valer pelo menos R\$~700. Essa é a primeira restrição do dual. A segunda faz o mesmo para G2.
+
+O comprador quer pagar o mínimo possível pelo pacote inteiro. Por isso o dual minimiza.
+
+
+\subsection{A solução}
+A solução do dual é $y_1$ = 475, $y_2$ = 25 e $y_3$ = 0. São exatamente os números que apareceram na linha z do último tableau. O simplex resolve os dois problemas ao mesmo tempo.
+
+O valor do dual é:
+
+\begin{equation}\label{eq:3}
+w = 100 \times 475 + 612 \times 25 + 170 \times 0 = 62\,800
+\end{equation}
+O mesmo valor do primal. Esse é o \textbf{teorema da dualidade forte}: quando os dois problemas têm solução, os valores ótimos coincidem.
+
+Antes do ótimo, vale a \textbf{dualidade fraca}: qualquer preço viável no dual dá um teto para a economia do primal. Com y = (700, 0, 0), por exemplo, o dual vale R\$~70.000, e nenhum despacho consegue economizar mais que isso. Solvers usam essa distância entre primal e dual para saber o quanto falta até o ótimo.
+
+
+\section{Preços sombra na prática}
+O preço de cada restrição no dual é chamado de \textbf{preço sombra}: quanto o objetivo melhora se o lado direito daquela restrição aumentar em uma unidade.
+
+Na restrição da linha 1--3, o lado direito é 612 = 17 $\times$ 36. Cada MW a mais de capacidade soma 17 unidades, e cada unidade vale 25. Então 1~MW a mais na linha 1--3 vale 17 $\times$ 25 = R\$~425 por hora.
+
+\begin{table}[H]
+\centering\small
+\caption{Preços sombra das linhas.}\label{tab:30}
+\begin{tabular}{lrrr}
+\toprule
+Restrição & Folga no ótimo & Preço sombra & Valor de 1~MW a mais \\
+\midrule
+Linha 1--3 (36~MW) & 0~MW & 25 & R\$~425/h \\
+Linha 2--3 (80~MW) & 16~MW & 0 & R\$~0/h \\
+\bottomrule
+\end{tabular}
+\end{table}
+Dá para conferir resolvendo o problema de novo com a capacidade alterada:
+
+\begin{table}[H]
+\centering\small
+\caption{Conferência: resolvendo de novo.}\label{tab:32}
+\begin{tabular}{lrr}
+\toprule
+Caso & Custo & Variação \\
+\midrule
+Base & R\$~137.200/h & -- \\
+Linha 1--3 com 37~MW & R\$~136.775/h & $-$R\$~425/h \\
+Linha 2--3 com 81~MW & R\$~137.200/h & R\$~0/h \\
+Carga de 101~MW & R\$~138.725/h & +R\$~1.525/h \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Folga complementar}
+A linha 2--3 vale zero porque não está apertando: sobram 16~MW. Aumentar algo que já sobra não muda nada. Essa é a condição de \textbf{folga complementar}: em cada restrição, ou a folga é zero, ou o preço é zero.
+
+Vale também no sentido contrário. G1 e G2 são positivas no ótimo, então as duas restrições do dual ficam exatamente no limite: 475 + 9 $\times$ 25 = 700 e 475 + 25 = 500.
+
+
+\subsection{Até onde o preço vale}
+O preço sombra é uma informação local. Ele só vale enquanto as mesmas restrições continuarem ativas. Aqui, os R\$~425/h por MW valem enquanto a linha 1--3 estiver entre 20~MW e cerca de 53~MW. Acima de 53~MW, G1 já atende a cidade sozinha, a linha deixa de apertar, e o preço dela cai para zero.
+
+
+\section{O preço da energia em cada barra}
+O preço sombra mais interessante é o da carga: quanto custa atender 1~MW a mais em cada barra. Ele é chamado de \textbf{custo marginal} da barra.
+
+Na cidade, ele sai direto do dual. A carga aparece no custo (cada MW de carga custaria R\$~2.000 se fosse todo no diesel) e no lado direito da primeira restrição, cujo preço é 475:
+
+\begin{equation}\label{eq:4}
+\text{custo marginal na barra 3} = 2000 - 475 = 1525 \ \text{R\$/MWh}
+\end{equation}
+R\$~1.525/MWh. Mais caro que G1 (R\$~1.300) e que G2 (R\$~1.500), as duas usinas que estão gerando. E não existe nenhuma usina de R\$~1.525.
+
+
+\subsection{De onde vem esse número}
+A linha 1--3 está no limite. Para entregar 1~MW a mais na cidade sem estourar essa linha, não basta aumentar G1. É preciso reduzir G1 em 1/8 de MW e aumentar G2 em 9/8 de MW: o total sobe 1~MW, e o fluxo na linha 1--3 fica igual.
+
+\begin{equation}\label{eq:5}
+-\tfrac{1}{8} \times 1300 + \tfrac{9}{8} \times 1500 = -162{,}5 + 1687{,}5 = 1525
+\end{equation}
+O MW extra custa mais que qualquer usina porque ele obriga a trocar geração barata por geração cara. Resolvendo de novo com a carga em 101~MW, o custo sobe de R\$~137.200 para R\$~138.725/h: exatamente R\$~1.525.
+
+
+\subsection{As três barras}
+\begin{table}[H]
+\centering\small
+\caption{Custo marginal em cada barra.}\label{tab:48}
+\begin{tabular}{lrl}
+\toprule
+Barra & Custo marginal & Quem atende o MW extra \\
+\midrule
+1 & R\$~1.300/MWh & G1, na própria barra, sem passar por linha \\
+2 & R\$~1.500/MWh & G2, na própria barra \\
+\textbf{3 (cidade)} & \textbf{R\$~1.525/MWh} & $-$1/8~MW de G1 e +9/8~MW de G2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Sem o limite na linha 1--3, G1 atenderia tudo e o custo marginal seria R\$~1.300/MWh em todas as barras. A diferença de preço entre as barras existe só por causa do congestionamento.
+
+É a mesma lógica dos preços nodais usados em mercados como o PJM, nos Estados Unidos. No Brasil, o preço é calculado por submercado, e o custo marginal de operação (base do PLD) é justamente o preço sombra da restrição de atendimento à demanda. Quando a transmissão entre submercados congestiona, os preços se separam.
+
+
+\section{A ligação com a derivada}
+Num problema sem restrições, o ótimo é onde a derivada zera. Num problema linear isso nunca acontece: o gradiente da economia é (700, 500) em qualquer ponto. Ele aponta sempre para o mesmo lado, e quem faz o método parar são as restrições.
+
+A versão com restrições da ``derivada igual a zero'' são as \textbf{condições de Karush-Kuhn-Tucker (KKT)}. No ótimo, o gradiente do objetivo tem que ser uma combinação dos gradientes das restrições ativas, com pesos não negativos. Os pesos são os preços sombra.
+
+No vértice C, as restrições ativas são G1 + G2 $\le$ 100, com gradiente (1, 1), e 9 G1 + G2 $\le$ 612, com gradiente (9, 1):
+
+\begin{equation}\label{eq:6}
+\begin{pmatrix} 700 \\ 500 \end{pmatrix} = 475 \begin{pmatrix} 1 \\ 1 \end{pmatrix} + 25 \begin{pmatrix} 9 \\ 1 \end{pmatrix}
+\end{equation}
+Geometricamente: o gradiente aponta para ``fora'' do canto, entre as duas cercas. Não existe direção ao longo de nenhuma das duas que ainda melhore o objetivo.
+
+No vértice B, a conta não fecha. As restrições ativas lá são a linha 1--3, gradiente (9, 1), e G2 $\ge$ 0, gradiente (0, $-$1):
+
+\begin{equation}\label{eq:7}
+\begin{pmatrix} 700 \\ 500 \end{pmatrix} = 77{,}8 \begin{pmatrix} 9 \\ 1 \end{pmatrix} - 422{,}2 \begin{pmatrix} 0 \\ -1 \end{pmatrix}
+\end{equation}
+O peso de G2 $\ge$ 0 é negativo: $-$422,2, o mesmo número que aparecia na linha z do tableau em B. Um peso negativo indica que vale a pena sair daquela restrição, ou seja, aumentar G2. Foi exatamente o que o pivô 2 fez.
+
+O teste de parada do simplex (nenhum negativo na linha z) e as condições KKT são a mesma coisa vista de dois ângulos.
+
+
+\section{O código: conferindo os preços na força bruta}
+O simplex do tema 02 já devolve a linha z, que traz os preços sombra. Para conferir que eles significam o que o dual diz, o arquivo \texttt{src/sensibilidade.py} resolve o despacho de novo com cada restrição alterada e compara os custos. A saída é:
+
+\begin{lstlisting}[language={},numbers=none]
+Base: G1 = 64, G2 = 36, G3 = 0 MW | custo = R$ 137200/h
+Preços sombra: [475, 25, 0]
+linha 1-3 com 37 MW  custo = R$ 136,775.00/h  variação = -425.00
+linha 2-3 com 81 MW  custo = R$ 137,200.00/h  variação = +0.00
+carga de 101 MW      custo = R$ 138,725.00/h  variação = +1,525.00
+linha 1-3 = 15 MW -> valor de 1 MW a mais: R$ 900/h
+linha 1-3 = 20 MW -> valor de 1 MW a mais: R$ 425/h
+linha 1-3 = 36 MW -> valor de 1 MW a mais: R$ 425/h
+linha 1-3 = 52 MW -> valor de 1 MW a mais: R$ 425/h
+linha 1-3 = 53 MW -> valor de 1 MW a mais: R$ 0/h
+linha 1-3 = 60 MW -> valor de 1 MW a mais: R$ 0/h
+\end{lstlisting}
+As três variações batem com os preços do dual. A segunda parte mostra o limite da informação: o valor da linha é R\$~425/h por MW entre 20 e 52~MW, cai para zero quando a linha deixa de apertar e muda para R\$~900/h abaixo de 20~MW, quando a linha 2--3 também passa a limitar.
+
+
+\section{Resumo}
+\begin{itemize}
+  \item O dual do despacho dá um preço a cada restrição: 475 para o espaço deixado pelo diesel, 25 para a linha 1--3 e 0 para a linha 2--3.
+  \item O valor ótimo do dual (R\$~62.800/h) é igual ao do primal.
+  \item Cada MW a mais na linha 1--3 vale R\$~425/h, entre 20 e 52~MW de capacidade. A linha 2--3, com folga, vale zero.
+  \item O custo marginal na cidade é R\$~1.525/MWh, acima das duas usinas que geram, por causa do congestionamento.
+  \item Os preços sombra são os multiplicadores das condições KKT: a versão com restrições da derivada igual a zero.
+\end{itemize}
+
+\section{O que vem depois}
+Até aqui, objetivo e restrições foram lineares. No tema seguinte, o custo passa a ser não linear, num sistema de estoque com espaço limitado, e o preço da restrição aparece como o \textbf{multiplicador de Lagrange}.
+
+
+\begin{thebibliography}{9}
+\bibitem{r0} BERTSIMAS, D.; TSITSIKLIS, J. N. \emph{Introduction to linear optimization}. Belmont: Athena Scientific, 1997.
+\bibitem{r1} BOYD, S.; VANDENBERGHE, L. \emph{Convex optimization}. Cambridge: Cambridge University Press, 2004.
+\bibitem{r2} HILLIER, F. S.; LIEBERMAN, G. J. \emph{Introdução à pesquisa operacional}. 9. ed. Porto Alegre: AMGH, 2013.
+\bibitem{r3} SCHWEPPE, F. C. et al. \emph{Spot pricing of electricity}. Boston: Kluwer Academic Publishers, 1988.
+\end{thebibliography}
+\end{document}

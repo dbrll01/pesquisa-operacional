@@ -1,0 +1,316 @@
+% Compila com pdfLaTeX (por exemplo, no Overleaf), junto com a pasta figuras/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\usepackage{icomma}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  frame=lines,numbers=left,numberstyle=\tiny\color{gray},breaklines=true,showstringspaces=false,
+  commentstyle=\color{gray!70!black}\itshape,keywordstyle=\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+           {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {Á}{{\'A}}1 {É}{{\'E}}1
+           {Ó}{{\'O}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1 {·}{{\textperiodcentered}}1 {²}{{\textsuperscript{2}}}1 {°}{{\textdegree}}1 {Â}{{\^A}}1
+           {–}{{--}}1 {É}{{\'E}}1 {Ç}{{\c C}}1 {Ã}{{\~A}}1}
+\title{O método simplex}
+\author{Daniel Brasileiro}
+\date{Novembro de 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+O método simplex é apresentado sobre o despacho de três usinas com linhas de transmissão limitadas. O problema é reduzido a duas variáveis, desenhado no plano e resolvido em dois pivôs de tableau, com custo de R\$~137.200/h. O congestionamento de uma linha custa R\$~7.200/h.
+\end{abstract}
+
+\section{Introdução}
+No tema anterior (despacho econômico), o modelo linear apareceu como a versão simplificada do despacho econômico: rápida, com ótimo garantido, mas cega para as perdas. Desta vez ele é o protagonista.
+
+Modelos lineares estão por toda parte: mix de produção, transporte, escalas, carteiras, despacho de energia. Em quase todos, por baixo do solver, roda alguma versão do \textbf{método simplex}, proposto por George Dantzig em 1947.
+
+A ideia do simplex é geométrica. As restrições de um problema linear formam uma região com cantos, e o ótimo está sempre em um desses cantos. O método começa em um canto e anda para o vizinho que melhora o objetivo, até não haver vizinho melhor.
+
+
+\section{O problema: três usinas, linhas apertadas}
+A rede é a mesma do tema anterior: três barras, três linhas e uma carga de 100~MW na barra 3. Duas mudanças tornam o problema mais interessante.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{figuras/rede.png}
+\caption{O sistema de três usinas, com os dados de cada linha e de cada barra.}\label{fig:7}
+\end{figure}
+A primeira mudança é uma terceira usina, G3, a diesel, instalada na própria cidade. Ela é a mais cara (R\$~2.000/MWh), mas não depende das linhas.
+
+A segunda são as linhas que chegam à cidade, agora bem mais limitadas: a linha 1--3 aguenta 36~MW e a linha 2--3, 80~MW. A linha 1--2 continua com 150~MW.
+
+O modelo é o linear do tema anterior: fluxo CC, sem perdas, com b = 1 nas linhas 1--2 e 1--3 e b = 8 na linha 2--3.
+
+A pergunta é a mesma: quanto cada usina deve gerar para atender os 100~MW ao menor custo?
+
+
+\section{Modelagem: de três usinas para duas variáveis}
+Como a carga é fixa, G3 fica determinada pelas outras duas: G3 = 100 $-$ G1 $-$ G2. Isso deixa o problema com apenas duas variáveis, G1 e G2, e dá para desenhá-lo num plano.
+
+
+\subsection{O objetivo}
+Substituindo G3 no custo:
+
+\begin{equation}\label{eq:1}
+C = 1300\,G_1 + 1500\,G_2 + 2000\,(100 - G_1 - G_2) = 200\,000 - 700\,G_1 - 500\,G_2
+\end{equation}
+Minimizar o custo é o mesmo que maximizar a economia em relação a atender tudo com diesel. Cada MW de G1 economiza R\$~700/h, e cada MW de G2, R\$~500/h:
+
+\begin{equation}\label{eq:2}
+\max \; z = 700\,G_1 + 500\,G_2
+\end{equation}
+
+\subsection{Como a potência se divide}
+No fluxo CC, a potência se divide entre caminhos paralelos na proporção inversa da ``dificuldade'' de cada um, que é 1/b.
+
+Da barra 1 para a cidade há dois caminhos: direto pela linha 1--3 (dificuldade 1) ou passando pela barra 2 (1 + 1/8 = 1,125). Por isso 9/17 do que G1 gera vai direto e 8/17 dá a volta. Da barra 2, o caminho direto (1/8) é muito mais fácil que a volta pela barra 1 (2): 16/17 vão direto e só 1/17 dá a volta.
+
+Somando as contribuições das duas usinas:
+
+\begin{equation}\label{eq:3}
+f_{13} = \frac{9\,G_1 + G_2}{17} \qquad f_{23} = \frac{8\,G_1 + 16\,G_2}{17} \qquad f_{12} = \frac{8\,G_1 - G_2}{17}
+\end{equation}
+
+\subsection{As restrições}
+Cada limite vira uma desigualdade linear em G1 e G2:
+
+\begin{table}[H]
+\centering\small
+\caption{As restrições em G1 e G2.}\label{tab:26}
+\begin{tabular}{lll}
+\toprule
+Restrição & Em fluxo & Em G1 e G2 \\
+\midrule
+G3 não pode ser negativa & $G_3 \ge 0$ & $G_1 + G_2 \le 100$ \\
+Limite da linha 1--3 & $f_{13} \le 36$ MW & $9\,G_1 + G_2 \le 612$ \\
+Limite da linha 2--3 & $f_{23} \le 80$ MW & $G_1 + 2\,G_2 \le 170$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+O limite da linha 1--2 e os limites das usinas nunca são atingidos dentro dessa região, então ficam de fora. O problema completo é:
+
+\begin{equation}\label{eq:4}
+\begin{aligned}
+\max \quad & z = 700\,G_1 + 500\,G_2 \\
+\text{s.a.} \quad & G_1 + G_2 \le 100 \\
+& 9\,G_1 + G_2 \le 612 \\
+& G_1 + 2\,G_2 \le 170 \\
+& G_1, G_2 \ge 0
+\end{aligned}
+\end{equation}
+
+\section{A geometria: o ótimo está num canto}
+Cada restrição corta o plano (G1, G2) ao meio. O que sobra depois de todos os cortes é a \textbf{região viável}: o conjunto de despachos que respeitam todos os limites. Aqui ela é um polígono de cinco vértices.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{figuras/regiao_viavel.png}
+\caption{Região viável, vértices e o caminho percorrido pelo simplex, de A para B e de B para C.}\label{fig:31}
+\end{figure}
+As retas de mesmo custo são paralelas entre si. Empurrar uma delas no sentido de maior economia até o último ponto em que ela ainda toca a região leva sempre a um vértice. Por isso basta olhar os cantos:
+
+\begin{table}[H]
+\centering\small
+\caption{Os vértices da região viável.}\label{tab:33}
+\begin{tabular}{lrrrlr}
+\toprule
+Vértice & G1 [MW] & G2 [MW] & G3 [MW] & Restrições ativas & Custo [R\$/h] \\
+\midrule
+A & 0 & 0 & 100 & nenhuma linha & 200.000 \\
+B & 68 & 0 & 32 & linha 1--3 & 152.400 \\
+\textbf{C} & \textbf{64} & \textbf{36} & \textbf{0} & \textbf{linha 1--3 e G3 = 0} & \textbf{137.200} \\
+D & 30 & 70 & 0 & linha 2--3 e G3 = 0 & 144.000 \\
+E & 0 & 85 & 15 & linha 2--3 & 157.500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Com duas variáveis, dá para testar os cinco cantos na mão. Com centenas de variáveis, o número de cantos explode, e testá-los todos fica inviável. O simplex resolve isso andando só pelos cantos que melhoram o objetivo.
+
+
+\section{O simplex passo a passo}
+O primeiro passo é transformar cada desigualdade em igualdade, somando uma variável de \textbf{folga} (s), que mede quanto falta para a restrição ficar ativa. Aqui cada folga tem um significado físico:
+
+\begin{itemize}
+  \item $s_1$ = 100 $-$ G1 $-$ G2 é a própria geração de G3
+  \item $s_2$ é a folga da linha 1--3 ($s_2$ = 0 significa linha no limite)
+  \item $s_3$ é a folga da linha 2--3
+\end{itemize}
+O tableau guarda o sistema inteiro numa tabela. A última linha (z) mostra quanto o objetivo muda se cada variável aumentar: um valor negativo indica que vale a pena aumentar aquela variável.
+
+
+\subsection{Tableau inicial: vértice A, tudo no diesel}
+Com G1 = G2 = 0, as folgas assumem os valores do lado direito. É o despacho em que G3 atende a cidade sozinha.
+
+\begin{table}[H]
+\centering\small
+\caption{Tableau inicial, vértice A. Pivô em negrito: entra G1, sai $s_2$.}\label{tab:41}
+\begin{tabular}{lrrrrrr}
+\toprule
+Base & G1 & G2 & $s_1$ & $s_2$ & $s_3$ & Valor \\
+\midrule
+$s_1$ & 1 & 1 & 1 & 0 & 0 & 100 \\
+$s_2$ & \textbf{9} & 1 & 0 & 1 & 0 & 612 \\
+$s_3$ & 1 & 2 & 0 & 0 & 1 & 170 \\
+\midrule
+$z$ & $-$700 & $-$500 & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pivô 1: G1 entra, a linha 1--3 limita}
+\textbf{Quem entra:} o coeficiente mais negativo da linha z é $-$700. G1 é a usina que mais economiza por MW.
+
+\textbf{Quem sai:} o teste da razão divide a coluna Valor pela coluna de G1: 100/1 = 100, 612/9 = 68 e 170/1 = 170. O menor é 68: aumentando G1, a primeira restrição a travar é a linha 1--3, quando G1 chega a 68~MW. Sai $s_2$.
+
+Depois de escalonar a coluna de G1, o tableau fica:
+
+\begin{table}[H]
+\centering\small
+\caption{Depois do pivô 1, vértice B. Pivô em negrito: entra G2, sai $s_1$.}\label{tab:46}
+\begin{tabular}{lrrrrrr}
+\toprule
+Base & G1 & G2 & $s_1$ & $s_2$ & $s_3$ & Valor \\
+\midrule
+$s_1$ & 0 & \textbf{8/9} & 1 & $-$1/9 & 0 & 32 \\
+G1 & 1 & 1/9 & 0 & 1/9 & 0 & 68 \\
+$s_3$ & 0 & 17/9 & 0 & $-$1/9 & 1 & 102 \\
+\midrule
+$z$ & 0 & $-$422,2 & 0 & 77,8 & 0 & 47.600 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Estamos no vértice B: G1 = 68~MW, G3 = 32~MW, economia de R\$~47.600/h.
+
+O $-$422,2 de G2 tem leitura direta. Cada MW de G2 economiza R\$~500/h, mas, com a linha 1--3 cheia, obriga G1 a recuar 1/9 de MW, o que custa 700/9 = R\$~77,8/h. O saldo ainda é positivo, então vale continuar.
+
+
+\subsection{Pivô 2: G2 entra, G3 zera}
+\textbf{Quem entra:} G2, o único coeficiente negativo.
+
+\textbf{Quem sai:} as razões são 32/(8/9) = 36, 68/(1/9) = 612 e 102/(17/9) = 54. O menor é 36: G2 sobe até 36~MW, quando G3 chega a zero. Sai $s_1$.
+
+\begin{table}[H]
+\centering\small
+\caption{Depois do pivô 2, vértice C. Nenhum valor negativo na linha $z$: é o ótimo.}\label{tab:52}
+\begin{tabular}{lrrrrrr}
+\toprule
+Base & G1 & G2 & $s_1$ & $s_2$ & $s_3$ & Valor \\
+\midrule
+G2 & 0 & 1 & 9/8 & $-$1/8 & 0 & 36 \\
+G1 & 1 & 0 & $-$1/8 & 1/8 & 0 & 64 \\
+$s_3$ & 0 & 0 & $-$17/8 & 1/8 & 1 & 34 \\
+\midrule
+$z$ & 0 & 0 & 475 & 25 & 0 & 62.800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Critério de parada}
+Não há mais nenhum valor negativo na linha z. Qualquer movimento a partir daqui piora o objetivo, então este vértice é o ótimo: vértice C, com G1 = 64~MW, G2 = 36~MW e economia de R\$~62.800/h.
+
+O simplex visitou três dos cinco cantos (A, B e C) e nunca precisou olhar D nem E.
+
+
+\section{O código: um simplex em Python puro}
+Para ver o método funcionando, sem esconder nada atrás de um solver, implementei o simplex de tableau direto em Python. Usei \texttt{Fraction} para trabalhar com frações exatas, e assim os números batem com os tableaus acima. Os dados são lidos de \texttt{data/}; a função principal, em \texttt{src/simplex.py}, é esta:
+
+\begin{lstlisting}
+def simplex(c, A, b, nomes):
+    """Maximiza c·x sujeito a A·x <= b e x >= 0 (com b >= 0)."""
+    m, n = len(A), len(c)
+    folgas = [f"s{i + 1}" for i in range(m)]
+    rotulos = nomes + folgas
+
+    # Tableau: cada linha é [A | I | b]; a última é a linha z: [-c | 0 | 0]
+    T = [[Fraction(v) for v in A[i]] + [Fraction(int(i == j)) for j in range(m)] + [Fraction(b[i])]
+         for i in range(m)]
+    T.append([Fraction(-v) for v in c] + [Fraction(0)] * (m + 1))
+    base = list(range(n, n + m))  # começa com as folgas na base (origem)
+
+    while True:
+        # 1. Quem entra: o coeficiente mais negativo da linha z
+        entra = min(range(n + m), key=lambda j: T[-1][j])
+        if T[-1][entra] >= 0:
+            break  # nenhum negativo: é o ótimo
+
+        # 2. Quem sai: o teste da razão (a primeira restrição a ficar ativa)
+        razoes = [(T[i][-1] / T[i][entra], i) for i in range(m) if T[i][entra] > 0]
+        if not razoes:
+            raise ValueError("problema ilimitado")
+        _, sai = min(razoes)
+
+        # 3. Pivô: escalona a coluna de quem entra
+        piv = T[sai][entra]
+        T[sai] = [v / piv for v in T[sai]]
+        for i in range(m + 1):
+            if i != sai:
+                f = T[i][entra]
+                T[i] = [a - f * p for a, p in zip(T[i], T[sai])]
+        print(f"pivô: entra {rotulos[entra]}, sai {rotulos[base[sai]]}, z = {float(T[-1][-1]):,.0f}")
+        base[sai] = entra
+
+    x = [Fraction(0)] * n
+    for i, j in enumerate(base):
+        if j < n:
+            x[j] = T[i][-1]
+    return x, T[-1][-1], T[-1][n:n + m]
+\end{lstlisting}
+Saída:
+
+\begin{lstlisting}[language={},numbers=none]
+pivô: entra G1, sai s2, z = 47,600
+pivô: entra G2, sai s1, z = 62,800
+G1 = 64 MW | G2 = 36 MW | G3 = 0 MW
+Custo = R$ 137,200/h
+Linha z nas folgas: [475.0, 25.0, 0.0]
+\end{lstlisting}
+O miolo do método são as três etapas do laço: escolher quem entra, fazer o teste da razão e pivotar. Solvers comerciais usam variações bem mais sofisticadas (simplex revisado, dual simplex, tratamento numérico), mas a ideia é a mesma.
+
+
+\section{O resultado}
+\begin{table}[H]
+\centering\small
+\caption{Resultado do despacho.}\label{tab:63}
+\begin{tabular}{lr}
+\toprule
+Usina & Geração \\
+\midrule
+G1 & 64~MW \\
+G2 & 36~MW \\
+G3 (diesel) & 0~MW \\
+\midrule
+\textbf{Custo} & \textbf{R\$~137.200/h} \\
+\bottomrule
+\end{tabular}
+\end{table}
+Nos fluxos, a linha 1--3 leva 36~MW (no limite), a linha 2--3 leva 64~MW (16~MW abaixo do limite) e a linha 1--2 leva 28~MW.
+
+A leitura é direta. G1 é a mais barata, mas não consegue gerar mais de 64~MW sem estourar a linha 1--3, porque 9/17 do que ela gera passa por ali. G2 completa a carga, e o diesel fica desligado.
+
+No modelo linear do tema 01, sem esses limites, G1 atendia a cidade sozinha por R\$~130.000/h. O congestionamento da linha 1--3 custa, portanto, R\$~7.200 por hora.
+
+
+\section{O que vem depois}
+No último tableau, a linha z terminou com 475 e 25 nas colunas das folgas. Esses números não são um detalhe do cálculo: são \textbf{preços sombra}. O 25, por exemplo, diz que cada MW a mais de capacidade na linha 1--3 economizaria R\$~425 por hora (17 $\times$ 25).
+
+De onde eles vêm, e por que todo problema linear esconde um segundo problema ``espelhado'', é o tema seguinte: \textbf{dualidade}.
+
+
+\begin{thebibliography}{9}
+\bibitem{r0} DANTZIG, G. B. \emph{Linear programming and extensions}. Princeton: Princeton University Press, 1963.
+\bibitem{r1} HILLIER, F. S.; LIEBERMAN, G. J. \emph{Introdução à pesquisa operacional}. 9. ed. Porto Alegre: AMGH, 2013.
+\bibitem{r2} BERTSIMAS, D.; TSITSIKLIS, J. N. \emph{Introduction to linear optimization}. Belmont: Athena Scientific, 1997.
+\end{thebibliography}
+\end{document}

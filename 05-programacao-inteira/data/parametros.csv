@@ -1,0 +1,6 @@
+parametro,valor,unidade
+custo_pedido,500,R$/pedido
+custo_guardar,15,R$/un.ano
+area_unidade,2,m2/un
+area_armazem,1000,m2
+lote_fixo,400,un

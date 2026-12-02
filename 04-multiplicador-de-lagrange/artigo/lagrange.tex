@@ -1,0 +1,204 @@
+% Compila com pdfLaTeX (por exemplo, no Overleaf), junto com a pasta figuras/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\usepackage{icomma}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  frame=lines,numbers=left,numberstyle=\tiny\color{gray},breaklines=true,showstringspaces=false,
+  commentstyle=\color{gray!70!black}\itshape,keywordstyle=\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+           {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {Á}{{\'A}}1 {É}{{\'E}}1
+           {Ó}{{\'O}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1 {·}{{\textperiodcentered}}1 {²}{{\textsuperscript{2}}}1 {°}{{\textdegree}}1 {Â}{{\^A}}1
+           {–}{{--}}1 {É}{{\'E}}1 {Ç}{{\c C}}1 {Ã}{{\~A}}1}
+\title{O multiplicador de Lagrange}
+\author{Daniel Brasileiro}
+\date{Novembro de 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Três produtos dividem um armazém de 1.000~m², mas os lotes econômicos calculados separadamente ocupam 1.600~m². Reduzir todos na mesma proporção custa R\$~22.250/ano. O multiplicador de Lagrange iguala o valor do metro quadrado entre os produtos e leva ao ótimo de R\$~21.761,82/ano, com $\lambda$ = R\$~7,81 por m² ao ano.
+\end{abstract}
+
+\section{Introdução}
+Nos três primeiros temas, o exemplo foi uma rede elétrica. A partir deste, o exemplo passa a ser um sistema de estoque: um armazém que guarda produtos, faz pedidos aos fornecedores e precisa decidir quanto pedir de cada vez.
+
+O assunto continua o do tema anterior (dualidade). Lá, cada restrição de um problema linear tinha um preço sombra: quanto o custo cai se a restrição for afrouxada em uma unidade. Aqui o problema é não linear, e o preço da restrição aparece de outra forma, como o multiplicador de Lagrange $\lambda$.
+
+
+\section{O problema}
+Um distribuidor guarda três produtos num armazém de 1.000~m². Para cada produto ele conhece a demanda anual, o custo de fazer um pedido (frete, conferência, emissão) e o custo de manter uma unidade guardada por um ano (capital parado, seguro, perdas).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{figuras/armazem.png}
+\caption{O armazém, os três produtos e os dados do problema.}\label{fig:6}
+\end{figure}
+Pedir muito de cada vez significa poucos pedidos no ano, mas muito estoque parado. Pedir pouco significa estoque baixo, mas pedidos demais. Para um produto sozinho, o custo anual é a soma dessas duas parcelas, e o lote que minimiza esse custo é o lote econômico (EOQ, de \emph{economic order quantity}):
+
+\begin{equation}\label{eq:1}
+K_i(Q_i) = \frac{D_i S_i}{Q_i} + \frac{h_i Q_i}{2} \qquad \Rightarrow \qquad Q_i^{*} = \sqrt{\frac{2 D_i S_i}{h_i}}
+\end{equation}
+Aqui $D$ é a demanda anual, $S$ o custo de um pedido, $h$ o custo de guardar uma unidade por ano e $Q$ o tamanho do lote. A primeira parcela é o número de pedidos no ano vezes o custo de cada um. A segunda é o estoque médio, metade do lote, vezes o custo de guardar.
+
+
+\section{Cada produto por conta própria}
+Aplicando a fórmula a cada produto, separadamente:
+
+\begin{table}[H]
+\centering\small
+\caption{Lote econômico de cada produto, sem olhar o armazém. Precisa de 1.600~m². O armazém tem 1.000.}\label{tab:12}
+\begin{tabular}{lrrrr}
+\toprule
+Produto & Lote & Pedidos por ano & Espaço & Custo anual \\
+\midrule
+A & 600~un & 10 & 600~m² & R\$~6.000 \\
+B & 400~un & 20 & 200~m² & R\$~8.000 \\
+C & 400~un & 6 & 800~m² & R\$~6.000 \\
+\midrule
+\textbf{Total} &  &  & \textbf{1.600~m²} & \textbf{R\$~20.000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+O custo total seria R\$~20.000 por ano, mas os três lotes juntos ocupam 1.600~m². Adotei a hipótese conservadora de que os lotes podem chegar ao mesmo tempo, então o espaço necessário é a soma dos três lotes inteiros. O armazém tem 1.000~m². A solução de cada produto é ótima isoladamente, mas o conjunto não cabe.
+
+O problema real é este:
+
+\begin{equation}\label{eq:2}
+\begin{aligned}
+\min \quad & \sum_i K_i(Q_i) \\
+\text{s.a.} \quad & \sum_i a_i Q_i \le W = 1000\ \text{m}^2 \\
+& Q_i > 0
+\end{aligned}
+\end{equation}
+onde $a$ é o espaço que uma unidade de cada produto ocupa. É um problema não linear, por causa do termo $D S/Q$, e com uma restrição que acopla os três produtos.
+
+
+\section{A solução óbvia}
+A primeira ideia é reduzir todos os lotes na mesma proporção. Como 1.000/1.600 = 0,625, cada lote cai para 62,5\% do lote econômico:
+
+\begin{table}[H]
+\centering\small
+\caption{Corte proporcional: todos os lotes $\times$ 0,625. Cabe, mas o metro quadrado vale muito mais no produto B do que no C.}\label{tab:19}
+\begin{tabular}{lrrrr}
+\toprule
+Produto & Lote & Espaço & Custo anual & Economia de 1~m² a mais \\
+\midrule
+A & 375~un & 375~m² & R\$~6.675 & R\$~7,80/ano \\
+B & 250~un & 125~m² & R\$~8.900 & R\$~31,20/ano \\
+C & 250~un & 500~m² & R\$~6.675 & R\$~5,85/ano \\
+\midrule
+\textbf{Total} &  & \textbf{1.000~m²} & \textbf{R\$~22.250} &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+Cabe, e custa R\$~22.250 por ano. A última coluna mostra o problema dessa solução. Ela indica quanto o custo anual cairia se aquele produto ganhasse 1~m² a mais de espaço. No produto B, um metro quadrado a mais economiza R\$~31,20 por ano. No C, só R\$~5,85.
+
+Isso quer dizer que o espaço está mal distribuído. Tirar 1~m² do C e dar ao B aumenta o custo do C em R\$~5,85 e reduz o do B em R\$~31,20: uma economia líquida de R\$~25,35, sem mudar o tamanho do armazém. Enquanto houver diferença entre esses valores, vale a pena mudar o espaço de lugar.
+
+
+\section{O multiplicador de Lagrange}
+A troca de espaço só para quando o metro quadrado vale o mesmo em todos os produtos. O método de Lagrange formaliza isso. Ele junta o custo e a restrição numa única função, com um peso $\lambda$ sobre o espaço usado:
+
+\begin{equation}\label{eq:3}
+L = \sum_i K_i(Q_i) + \lambda \left( \sum_i a_i Q_i - W \right)
+\end{equation}
+Derivando em relação a cada lote e igualando a zero, aparece a condição de ótimo:
+
+\begin{equation}\label{eq:4}
+-\frac{1}{a_i} \frac{dK_i}{dQ_i} = \lambda \qquad \text{para todo produto } i
+\end{equation}
+O lado esquerdo é exatamente a última coluna da tabela anterior: a economia de dar 1~m² a mais para o produto i. A condição diz que, no ótimo, esse valor é o mesmo para todos os produtos, e esse valor comum é $\lambda$.
+
+É o mesmo princípio do despacho econômico com custos incrementais iguais: a carga é dividida entre as usinas até que o custo de 1~MW a mais seja igual em todas. Aqui, o espaço é dividido entre os produtos até que o ganho de 1~m² a mais seja igual em todos.
+
+Da condição de ótimo sai uma fórmula para o lote em função de $\lambda$:
+
+\begin{equation}\label{eq:5}
+Q_i(\lambda) = \sqrt{\frac{2 D_i S_i}{h_i + 2 \lambda a_i}}
+\end{equation}
+Com $\lambda$ = 0, ela volta a ser o lote econômico. Quanto maior $\lambda$, mais caro fica o espaço e menores ficam os lotes, mais nos produtos que ocupam mais área por unidade. Basta então achar o $\lambda$ que faz os três lotes ocuparem exatamente 1.000~m². Como o espaço total diminui sempre que $\lambda$ aumenta, uma bisseção resolve em poucas dezenas de passos.
+
+
+\section{O resultado}
+\begin{table}[H]
+\centering\small
+\caption{Ótimo com o multiplicador de Lagrange ($\lambda$ = R\$~7,81 por m² ao ano). O espaço sai do C e vai para o B, até o metro quadrado valer o mesmo nos três.}\label{tab:33}
+\begin{tabular}{lrrrrr}
+\toprule
+Produto & Lote & Pedidos por ano & Espaço & Custo anual & Economia de 1~m² a mais \\
+\midrule
+A & 374,8~un & 16,0 & 374,8~m² & R\$~6.676,47 & R\$~7,81/ano \\
+B & 339,2~un & 23,6 & 169,6~m² & R\$~8.108,99 & R\$~7,81/ano \\
+C & 227,8~un & 10,5 & 455,6~m² & R\$~6.976,36 & R\$~7,81/ano \\
+\midrule
+\textbf{Total} &  &  & \textbf{1.000~m²} & \textbf{R\$~21.761,82} &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+O resultado é $\lambda$ = R\$~7,81 por m² ao ano. O produto A quase não muda, porque no corte proporcional ele já estava perto desse valor. O espaço sai do C, que ocupa 2~m² por unidade, e vai para o B, que ocupa só 0,5~m². O custo cai para R\$~21.761,82 por ano.
+
+\begin{table}[H]
+\centering\small
+\caption{Três jeitos de fazer os pedidos.}\label{tab:35}
+\begin{tabular}{lrrr}
+\toprule
+Política & Espaço & Custo anual & Diferença \\
+\midrule
+Lote econômico de cada produto & 1.600~m² & R\$~20.000,00 & não cabe \\
+Corte proporcional & 1.000~m² & R\$~22.250,00 & +R\$~488,18 \\
+\textbf{Ótimo com Lagrange} & \textbf{1.000~m²} & \textbf{R\$~21.761,82} & \textbf{--} \\
+\bottomrule
+\end{tabular}
+\end{table}
+O corte proporcional custava R\$~488,18 por ano a mais que o ótimo. Em relação ao lote econômico, que não cabe, o armazém limitado custa R\$~1.761,82 por ano.
+
+
+\section{O que $\lambda$ significa}
+Assim como o preço sombra do tema 03, $\lambda$ tem um significado direto: é quanto o custo anual cairia com 1~m² a mais de armazém. Para conferir, resolvi o problema de novo com 1.001~m², e o custo caiu R\$~7,80 por ano.
+
+Esse número responde a uma pergunta prática: vale a pena alugar mais espaço? Só se o metro quadrado adicional custar menos de R\$~7,81 por ano. O valor muda com o tamanho do armazém:
+
+\begin{table}[H]
+\centering\small
+\caption{Quanto vale o metro quadrado conforme o tamanho do armazém.}\label{tab:40}
+\begin{tabular}{lrr}
+\toprule
+Armazém & Custo anual ótimo & $\lambda$ (valor de 1~m² a mais) \\
+\midrule
+600~m² & R\$~28.547,92 & R\$~32,48/ano \\
+800~m² & R\$~24.001,53 & R\$~15,48/ano \\
+\textbf{1.000~m²} & \textbf{R\$~21.761,82} & \textbf{R\$~7,81/ano} \\
+1.200~m² & R\$~20.640,39 & R\$~3,79/ano \\
+1.400~m² & R\$~20.135,03 & R\$~1,46/ano \\
+1.600~m² & R\$~20.000,00 & R\$~0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Com 600~m², cada metro quadrado a mais vale R\$~32,48 por ano. Com 1.600~m², o lote econômico de cada produto já cabe, a restrição deixa de ser ativa e $\lambda$ vai a zero. É o mesmo comportamento do preço sombra no tema 03: uma restrição com folga não vale nada.
+
+
+\section{Fechamento}
+O multiplicador de Lagrange transforma uma restrição que acopla vários itens numa regra simples: dividir o recurso até que o ganho marginal seja o mesmo em todos. A regra vale para espaço de armazém, orçamento de compras, horas de máquina ou geração de energia. O número que sai do método, $\lambda$, é o preço do recurso escasso.
+
+No tema seguinte, o mesmo armazém ganha uma complicação: a demanda passa a variar de mês a mês, e a pergunta deixa de ser ``quanto pedir'' para incluir ``em quais meses pedir''. Essa decisão de sim ou não leva à programação inteira.
+
+
+\begin{thebibliography}{9}
+\bibitem{r0} HARRIS, F. W. How many parts to make at once. \emph{Factory, The Magazine of Management}, v. 10, n. 2, p. 135-136, 152, 1913.
+\bibitem{r1} HADLEY, G.; WHITIN, T. M. \emph{Analysis of inventory systems}. Englewood Cliffs: Prentice-Hall, 1963.
+\bibitem{r2} SILVER, E. A.; PYKE, D. F.; THOMAS, D. J. \emph{Inventory and production management in supply chains}. 4. ed. Boca Raton: CRC Press, 2017.
+\bibitem{r3} BERTSEKAS, D. P. \emph{Nonlinear programming}. 3. ed. Belmont: Athena Scientific, 2016.
+\end{thebibliography}
+\end{document}

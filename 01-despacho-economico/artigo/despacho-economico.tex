@@ -1,0 +1,254 @@
+% Compila com pdfLaTeX (por exemplo, no Overleaf), junto com a pasta figuras/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\usepackage{icomma}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  frame=lines,numbers=left,numberstyle=\tiny\color{gray},breaklines=true,showstringspaces=false,
+  commentstyle=\color{gray!70!black}\itshape,keywordstyle=\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+           {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {Á}{{\'A}}1 {É}{{\'E}}1
+           {Ó}{{\'O}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1 {·}{{\textperiodcentered}}1 {²}{{\textsuperscript{2}}}1 {°}{{\textdegree}}1 {Â}{{\^A}}1
+           {–}{{--}}1 {É}{{\'E}}1 {Ç}{{\c C}}1 {Ã}{{\~A}}1}
+\title{Despacho econômico: linear ou não linear?}
+\author{Daniel Brasileiro}
+\date{Novembro de 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Um sistema de três barras e duas usinas é despachado ao menor custo, com fluxos e perdas não lineares. O ótimo custa R\$~151.193,81/h e divide a geração quase ao meio entre as usinas, por causa das perdas. O modelo linear, que ignora as perdas, coloca tudo na usina mais barata; aplicado na rede com perdas, esse despacho custa R\$~162.400,11/h.
+\end{abstract}
+
+\section{Introdução}
+Pesquisa Operacional é a área que usa modelos matemáticos para apoiar decisões. A pergunta de fundo é quase sempre a mesma: entre todas as escolhas possíveis, qual é a melhor, dadas as limitações do mundo real?
+
+A área ganhou forma durante a Segunda Guerra Mundial, quando equipes de cientistas foram chamadas para planejar logística, rotas e alocação de recursos. Depois da guerra, as mesmas ideias migraram para a indústria. Hoje estão por trás de decisões como o roteiro de uma frota de entregas, a escala de uma equipe, o mix de produção de uma fábrica e a operação do sistema elétrico.
+
+Este material é um registro de estudo. A proposta é avançar um passo por tema: partir de um problema concreto, montar o modelo, resolver em código e discutir o que o resultado diz, e o que ele deixa de fora.
+
+O primeiro problema vem do setor elétrico. Todos os dias, o operador do sistema precisa decidir quanto cada usina vai gerar para atender a demanda. As usinas têm custos diferentes, as linhas de transmissão têm capacidade limitada e parte da energia se perde no caminho. Encontrar a combinação de menor custo que respeita todas essas condições é o que se chama de \textbf{despacho econômico}.
+
+É um bom ponto de partida porque cabe num exemplo pequeno, com três barras e duas usinas, e mesmo assim mostra uma das distinções mais importantes da área: quando um problema pode ser tratado como linear, e quando não pode.
+
+
+\section{O problema: duas usinas, uma cidade}
+Imagine uma rede elétrica com três pontos de conexão, que os engenheiros chamam de barras:
+
+\begin{itemize}
+  \item \textbf{Barra 1:} usina G1, que gera a R\$~1.300 por MWh
+  \item \textbf{Barra 2:} usina G2, que gera a R\$~1.500 por MWh
+  \item \textbf{Barra 3:} a cidade, que consome 100~MW
+\end{itemize}
+Três linhas ligam tudo: 1--2, 1--3 e 2--3. Cada linha aguenta até 150~MW, e cada usina gera no máximo 200~MW.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{figuras/rede.png}
+\caption{Sistema de 3 barras e dados do problema.}\label{fig:11}
+\end{figure}
+A pergunta: quanto cada usina deve gerar para atender os 100~MW gastando o mínimo?
+
+Parece óbvio: G1 é mais barata, então G1 gera tudo. Só que a energia não chega inteira. Parte dela se perde no caminho, virando calor nas linhas, e cada linha perde de um jeito. É aí que a resposta óbvia começa a falhar.
+
+
+\section{Todo problema de otimização tem três partes}
+\begin{itemize}
+  \item \textbf{Variáveis de decisão:} o que eu posso escolher. Aqui, a geração de cada usina ($g_1$ e $g_2$) e os ângulos de tensão das barras ($\theta_2$ e $\theta_3$), que definem como a potência se divide nas linhas.
+  \item \textbf{Função objetivo:} o que eu quero minimizar ou maximizar. Aqui, o custo por hora.
+  \item \textbf{Restrições:} as regras do jogo. Aqui, a física da rede e os limites dos equipamentos.
+\end{itemize}
+Um detalhe de notação: engenheiros eletricistas trabalham em ``por unidade'' (pu). Neste exemplo, 1 pu = 100~MW. Então 1 pu gerado por G1 custa 1.300 $\times$ 100 = R\$~130.000 por hora.
+
+
+\subsection{O objetivo}
+\begin{equation}\label{eq:1}
+\min \; C = 130\,000 \, g_1 + 150\,000 \, g_2
+\end{equation}
+
+\subsection{Regra 1: o que entra numa barra, sai}
+É a 1ª lei de Kirchhoff. Do lado esquerdo, o que entra na barra: geração e linhas chegando. Do lado direito, o que sai: carga, linhas saindo e perdas.
+
+O fluxo $f_{ij}$ é positivo quando vai da barra de menor número para a de maior. As perdas de cada linha são divididas entre as duas pontas, por isso $p_{12}$ aparece na barra 1 e na barra 2.
+
+\begin{equation}\label{eq:2}
+\begin{aligned}
+g_1 &= f_{12} + f_{13} + p_{12} + p_{13} \\
+f_{12} + g_2 &= f_{23} + p_{12} + p_{23} \\
+f_{13} + f_{23} &= 1 + p_{13} + p_{23}
+\end{aligned}
+\end{equation}
+
+\subsection{Regra 2: a potência segue os ângulos}
+O fluxo numa linha depende da diferença entre os ângulos de tensão das barras das pontas, e as perdas também. A barra 1 é a referência, com $\theta_1$ = 0.
+
+\begin{equation}\label{eq:3}
+f_{ij} = b_{ij} \, \sin(\theta_i - \theta_j) \qquad\qquad p_{ij} = g_{ij} \, [\,1 - \cos(\theta_i - \theta_j)\,]
+\end{equation}
+Com os valores do exemplo:
+
+\begin{equation}\label{eq:4}
+\begin{aligned}
+f_{12} &= \sin(\theta_1 - \theta_2) & p_{12} &= 0{,}333\,[\,1 - \cos(\theta_1 - \theta_2)\,] \\
+f_{13} &= \sin(\theta_1 - \theta_3) & p_{13} &= 0{,}333\,[\,1 - \cos(\theta_1 - \theta_3)\,] \\
+f_{23} &= 8\,\sin(\theta_2 - \theta_3) & p_{23} &= 4\,[\,1 - \cos(\theta_2 - \theta_3)\,]
+\end{aligned}
+\end{equation}
+
+\subsection{Regra 3: ninguém passa do limite}
+\begin{equation}\label{eq:5}
+-1{,}5 \le f_{ij} \le 1{,}5 \qquad\qquad 0 \le g_1, g_2 \le 2
+\end{equation}
+
+\subsection{Linear ou não-linear?}
+Um critério prático: dá para usar programação linear quando as duas coisas acontecem juntas:
+
+\begin{itemize}
+  \item o custo das usinas é linear na potência gerada;
+  \item o fluxo é linearizado e as perdas são desprezadas (o chamado fluxo CC).
+\end{itemize}
+Aqui o custo é linear, mas o fluxo tem seno e as perdas têm cosseno. Então este é um problema de \textbf{programação não-linear}.
+
+A diferença importa. Num problema linear, o ótimo encontrado é o melhor de todos. Num não-linear, pode haver várias soluções, e o método pode parar num ótimo local.
+
+Na versão linear, o fluxo vira $f_{ij}$ = $b_{ij}$ $\times$ ($\theta_i$ $-$ $\theta_j$) e as perdas somem. Mais à frente comparo as duas.
+
+
+\section{O código}
+Implementação em Python com o \texttt{pyscipopt}, a interface do solver SCIP (arquivo \texttt{src/despacho\_scip.py}). O arquivo \texttt{src/despacho.py} resolve o mesmo problema em Python puro, sem instalar nada: Newton para os ângulos e, sobre G2, varredura e seção áurea.
+
+\begin{lstlisting}
+from math import pi, degrees
+from pyscipopt import Model, sin, cos
+
+m = Model("despacho_economico")
+
+# Variáveis (em pu; 1 pu = 100 MW). Ângulos em radianos.
+g1 = m.addVar("g1", lb=0, ub=2)
+g2 = m.addVar("g2", lb=0, ub=2)
+t2 = m.addVar("t2", lb=-pi / 2, ub=pi / 2)
+t3 = m.addVar("t3", lb=-pi / 2, ub=pi / 2)
+t1 = 0  # barra 1 é a referência
+
+# Regra 3 já entra nos limites das variáveis de fluxo
+f12 = m.addVar("f12", lb=-1.5, ub=1.5)
+f13 = m.addVar("f13", lb=-1.5, ub=1.5)
+f23 = m.addVar("f23", lb=-1.5, ub=1.5)
+p12 = m.addVar("p12", lb=0)
+p13 = m.addVar("p13", lb=0)
+p23 = m.addVar("p23", lb=0)
+
+# Regra 1: balanço em cada barra (1ª lei de Kirchhoff)
+m.addCons(g1 == f12 + f13 + p12 + p13, "B1")
+m.addCons(f12 + g2 == f23 + p12 + p23, "B2")
+m.addCons(f13 + f23 == 1 + p13 + p23, "B3")
+
+# Regra 2: fluxos e perdas
+m.addCons(f12 == 1 * sin(t1 - t2), "FLUXO12")
+m.addCons(f13 == 1 * sin(t1 - t3), "FLUXO13")
+m.addCons(f23 == 8 * sin(t2 - t3), "FLUXO23")
+m.addCons(p12 == 0.3333 * (1 - cos(t1 - t2)), "PERDA12")
+m.addCons(p13 == 0.3333 * (1 - cos(t1 - t3)), "PERDA13")
+m.addCons(p23 == 4.0 * (1 - cos(t2 - t3)), "PERDA23")
+
+# Objetivo: custo por hora (R$/MWh x 100 MW por pu)
+m.setObjective(1300 * 100 * g1 + 1500 * 100 * g2, "minimize")
+m.optimize()
+
+print(f"Custo: R$ {m.getObjVal():,.2f} por hora")
+for v in (g1, g2, f12, f13, f23, p12, p13, p23):
+    print(f"{v.name} = {m.getVal(v):.4f} pu")
+print(f"theta2 = {degrees(m.getVal(t2)):.2f}° | theta3 = {degrees(m.getVal(t3)):.2f}°")
+\end{lstlisting}
+Dois detalhes de implementação:
+
+\begin{itemize}
+  \item \texttt{sin} e \texttt{cos} vêm do \texttt{pyscipopt}, não do \texttt{math}. Eles montam expressões para o solver, em vez de calcular um número.
+  \item Os ângulos são tratados em radianos e convertidos para graus só na saída.
+\end{itemize}
+
+\section{O resultado}
+Custo mínimo: \textbf{R\$~151.193,81 por hora}.
+
+\begin{table}[H]
+\centering\small
+\caption{Resultado do modelo não linear, com perdas (1 pu = 100~MW).}\label{tab:43}
+\begin{tabular}{lrr}
+\toprule
+Variável & pu & MW \\
+\midrule
+Geração G1 & 0,564 & 56,4 \\
+Geração G2 & 0,519 & 51,9 \\
+Fluxo 1--2 & 0,226 & 22,6 \\
+Fluxo 1--3 & 0,313 & 31,3 \\
+Fluxo 2--3 & 0,720 & 72,0 \\
+Perdas totais & 0,083 & 8,3 \\
+\midrule
+\textbf{Custo mínimo} &  & \textbf{R\$~151.193,81/h} \\
+\bottomrule
+\end{tabular}
+\end{table}
+Os ângulos ficam em $\theta_2 = -13,07^\circ$ e $\theta_3 = -18,23^\circ$.
+
+O ponto principal: G2, que é mais cara, gera quase metade. E nenhuma linha está perto do limite de 150~MW, então o motivo não é congestionamento. São as perdas.
+
+Repare que as usinas geram 108,3~MW para entregar 100~MW. Os outros 8,3~MW viram calor no caminho.
+
+Por que G2 ajuda? Para ângulos pequenos, a perda numa linha fica perto de $(g/b^2)\,f^2$. Nas linhas que saem de G1, $g/b^2 = 0,333$. Na linha 2--3, $g/b^2 = 4/64 \approx 0,06$, cerca de cinco vezes menos.
+
+Ou seja, cada MW de G1 chega à cidade ``mais caro'' do que parece. O solver vai aumentando G2 até o ponto em que entregar 1~MW a mais custa o mesmo vindo de qualquer uma das duas usinas.
+
+
+\section{E se fosse linear?}
+Troquei o seno pelo próprio ângulo e tirei as perdas, o chamado fluxo CC. O problema virou programação linear, e a resposta foi colocar os 100~MW em G1, com custo de R\$~130.000/h.
+
+Esse custo, porém, só existe dentro do modelo, que ignora as perdas. Aplicado na rede real, o mesmo despacho (G2 desligada) exige que G1 gere 124,9~MW, porque 24,9~MW se perdem no caminho:
+
+\begin{table}[H]
+\centering\small
+\caption{Despachos linear e não linear, para a mesma demanda de 100~MW.}\label{tab:52}
+\begin{tabular}{lrrrr}
+\toprule
+Modelo & G1 [MW] & G2 [MW] & Perdas [MW] & Custo [R\$/h] \\
+\midrule
+Linear, como o modelo calcula & 100,0 & 0,0 & 0 & 130.000,00 \\
+Linear, aplicado na rede com perdas & 124,9 & 0,0 & 24,9 & 162.400,11 \\
+\textbf{Não linear (seno e perdas)} & \textbf{56,4} & \textbf{51,9} & \textbf{8,3} & \textbf{151.193,81} \\
+\bottomrule
+\end{tabular}
+\end{table}
+Na comparação justa, entre as duas linhas de baixo, o modelo não-linear economiza cerca de R\$~11.200 por hora (6,9\%) e reduz as perdas de 24,9~MW para 8,3~MW.
+
+Isso não torna o modelo linear inútil. Quando as perdas são pequenas, ele é uma boa aproximação, rápida e com ótimo garantido. Aqui, com linhas de perdas elevadas, a simplificação muda a decisão.
+
+Uma observação: o modelo não-linear não é convexo, então um método local poderia parar num ótimo que não é o melhor. Por isso o \texttt{despacho.py} varre G2 de 1 em 1~MW entre 0 e 100~MW antes de refinar, e a varredura aponta para um único mínimo.
+
+
+\section{Conclusões}
+\begin{itemize}
+  \item Otimizar é escrever três coisas com clareza: o que posso escolher, o que quero minimizar e quais regras não posso quebrar.
+  \item Um modelo linear é rápido e garante o ótimo global, mas só enxerga o que a linearização deixou nele.
+  \item A resposta ``óbvia'', gerar tudo na usina mais barata, ignorava as perdas. Às vezes o detalhe que a gente simplifica é justamente o que decide.
+\end{itemize}
+\textbf{Exercício:} rode \texttt{src/despacho.py} com G2 custando R\$~1.400/MWh. Ela gera mais ou menos? E se a linha 2--3 perdesse o dobro (g = 8)?
+
+\textbf{Tema seguinte:} o método simplex.
+
+
+\begin{thebibliography}{9}
+\bibitem{r0} MONTICELLI, A. J. \emph{Fluxo de carga em redes de energia elétrica}. São Paulo: Edgard Blücher, 1983.
+\bibitem{r1} NOCEDAL, J.; WRIGHT, S. J. \emph{Numerical optimization}. 2. ed. Springer, 2006.
+\bibitem{r2} SARMIENTO, J. \emph{Despacho econômico}. Fonte dos dados do exemplo de 3 barras.
+\end{thebibliography}
+\end{document}
