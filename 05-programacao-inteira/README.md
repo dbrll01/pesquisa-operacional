@@ -40,4 +40,4 @@ O ótimo pede 400, 300 e 500 unidades. O custo em função do espaço desce em d
 python src/lotes.py
 ```
 
-Anterior: [multiplicador de Lagrange](../04-multiplicador-de-lagrange)
+Anterior: [multiplicador de Lagrange](../04-multiplicador-de-lagrange) · Próximo: [programação dinâmica](../06-programacao-dinamica)

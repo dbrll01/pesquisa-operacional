@@ -11,6 +11,7 @@ Estudos de pesquisa operacional. Cada tema parte de um problema concreto e traz 
 | 03 | [Dualidade](03-dualidade) | Quanto vale cada restrição do tema 02 | Dual, preços sombra e KKT | R$ 1.525/MWh na cidade |
 | 04 | [Multiplicador de Lagrange](04-multiplicador-de-lagrange) | Três produtos dividem um armazém | Lagrange e bisseção | R$ 21.761,82/ano |
 | 05 | [Programação inteira](05-programacao-inteira) | Em quais meses fazer pedido | Branch and bound | R$ 2.000 no semestre |
+| 06 | [Programação dinâmica](06-programacao-dinamica) | O mesmo problema do 05, mês a mês | Wagner-Whitin (Bellman) | R$ 2.000 no semestre |
 
 ## Estudos de caso
 
@@ -27,6 +28,7 @@ pesquisa-operacional/
 ├── 03-dualidade/
 ├── 04-multiplicador-de-lagrange/
 ├── 05-programacao-inteira/
+├── 06-programacao-dinamica/
 └── estudos-de-caso/
     └── stb-9/
 ```

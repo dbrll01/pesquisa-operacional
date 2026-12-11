@@ -1,0 +1,202 @@
+% Compila com pdfLaTeX (por exemplo, no Overleaf), junto com a pasta figuras/.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash}
+\usepackage{icomma}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  frame=lines,numbers=left,numberstyle=\tiny\color{gray},breaklines=true,showstringspaces=false,
+  commentstyle=\color{gray!70!black}\itshape,keywordstyle=\bfseries,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+           {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {Á}{{\'A}}1 {É}{{\'E}}1
+           {Ó}{{\'O}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1 {·}{{\textperiodcentered}}1 {²}{{\textsuperscript{2}}}1
+           {–}{{--}}1 {É}{{\'E}}1 {Ç}{{\c C}}1 {Ã}{{\~A}}1}
+\title{Programação dinâmica}
+\author{Daniel Brasileiro}
+\date{Dezembro de 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+O mesmo problema de pedidos do tema 05, com seis meses de demanda variável e um armazém limitado, é resolvido por programação dinâmica. Como cada pedido cobre um bloco de meses inteiros, a recursão de Bellman avalia só 12 blocos e chega ao mesmo plano ótimo do branch and bound, de R\$~2.000 no semestre. O trabalho cresce com o quadrado do horizonte, mas a simplificação deixa de valer quando o fornecedor limita o tamanho de cada pedido; aí o estado passa a ser o nível de estoque.
+\end{abstract}
+
+\section{Introdução}
+No tema 05 (programação inteira), o branch and bound encontrou o melhor plano de pedidos para seis meses resolvendo cinco problemas lineares. O plano tem pedidos de 400, 300 e 500 unidades nos meses 1, 2 e 4 e custa R\$~2.000.
+
+Aqui, o mesmo problema é resolvido por outro caminho. A programação dinâmica não divide as decisões em ramos. Ela quebra o problema em etapas, uma por mês, e resolve cada etapa aproveitando o que já foi calculado nas anteriores.
+
+
+\section{O problema}
+O armazém é o mesmo: 1.000~m², só o produto C, 2~m² por unidade, então cabem 500 unidades. Cada pedido custa R\$~500, e cada unidade que sobra no fim do mês custa R\$~1,25. O estoque começa em zero.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{figuras/armazem.png}
+\caption{O armazém com o produto C, a demanda mensal e as decisões em aberto.}\label{fig:6}
+\end{figure}
+
+\section{Uma propriedade que simplifica tudo}
+Olhando o plano ótimo do tema 05, aparece um padrão. O pedido de 400 unidades atende só o mês 1. O de 300 atende os meses 2 e 3. O de 500 atende os meses 4, 5 e 6. Cada pedido chega quando o estoque acabou de zerar e cobre um bloco de meses inteiros.
+
+Isso não é coincidência. Suponha que sobrem algumas unidades de um pedido quando o pedido seguinte chega. Essas unidades poderiam vir no pedido seguinte. O número de pedidos seria o mesmo, o estoque guardado nos meses do meio seria menor, e o espaço ocupado no mês do novo pedido não mudaria, porque as unidades só trocam de origem. O custo cai ou fica igual.
+
+Então basta procurar entre os planos em que cada pedido cobre um bloco de meses inteiros. Essa é a observação de Wagner e Whitin, de 1958.
+
+O custo de um pedido feito no mês $j$ para cobrir até o mês $t$ é o custo do pedido mais o de guardar a demanda dos meses seguintes:
+
+\begin{equation}\label{eq:1}
+c(j, t) = S + h \sum_{k=j}^{t} (k - j)\, d_k
+\end{equation}
+A demanda do mês $j$ não paga estoque, porque é consumida no próprio mês. A do mês $j + 1$ fica guardada um mês, a do mês $j + 2$, dois meses, e assim por diante. Um pedido no mês 2 que cobre os meses 2 e 3, por exemplo, custa $500 + 1{,}25 \times 100$ = R\$~625.
+
+\begin{table}[H]
+\centering\small
+\caption{Custo de cada bloco: pedido no mês $j$ que cobre até o mês $t$, em R\$. Acima de 500 unidades, o pedido não cabe no armazém.}\label{tab:14}
+\begin{tabular}{lrrrrrr}
+\toprule
+Pedido no mês & até 1 & até 2 & até 3 & até 4 & até 5 & até 6 \\
+\midrule
+1 & \textbf{500} & não cabe & não cabe & não cabe & não cabe & não cabe \\
+2 &  & 500 & \textbf{625} & não cabe & não cabe & não cabe \\
+3 &  &  & 500 & 875 & 1.125 & não cabe \\
+4 &  &  &  & 500 & 625 & \textbf{875} \\
+5 &  &  &  &  & 500 & 625 \\
+6 &  &  &  &  &  & 500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+São 21 blocos possíveis. Os que somam mais de 500 unidades não cabem no armazém e saem da conta. Sobram 12. Em negrito, os blocos do plano ótimo.
+
+
+\section{O princípio de Bellman}
+Agora a pergunta é como escolher os blocos. A ideia vem de Richard Bellman, que formulou a programação dinâmica nos anos 1950: um plano ótimo é feito de partes que também são ótimas.
+
+Aqui isso quer dizer o seguinte. Se o último pedido de um plano ótimo para os meses 1 a $t$ é feito no mês $j$, então o que vem antes dele tem de ser o melhor plano para os meses 1 a $j - 1$. Se houvesse um plano melhor para esses meses, bastaria trocá-lo e o plano inteiro ficaria mais barato.
+
+Chamando de $F(t)$ o menor custo para atender os meses 1 a $t$, a recursão fica:
+
+\begin{equation}\label{eq:2}
+\begin{aligned}
+F(0) &= 0 \\
+F(t) &= \min_{\substack{1 \le j \le t \\ d_j + \cdots + d_t \,\le\, 500}} \bigl[\, F(j - 1) + c(j, t) \,\bigr], \qquad t = 1, \dots, 6
+\end{aligned}
+\end{equation}
+Para cada mês $t$, a recursão testa todos os meses $j$ em que o último pedido poderia ter sido feito e fica com o mais barato. O valor $F(j - 1)$ já foi calculado numa etapa anterior e é só consultado.
+
+
+\section{O problema como uma rede}
+Há outra forma de ver a mesma conta. Cada fim de mês com estoque zero vira um ponto, e cada bloco vira uma ligação entre dois pontos, com o custo do bloco. Um plano é um caminho do ponto 0 ao ponto 6, e o plano ótimo é o caminho mais curto.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth]{figuras/rede.png}
+\caption{Rede dos blocos que cabem no armazém. O número embaixo de cada ponto é $F(t)$; em verde, o caminho mais curto. A ligação tracejada é o pedido de 700 unidades no mês 1, que não cabe.}\label{fig:24}
+\end{figure}
+
+\section{Mês a mês}
+\begin{table}[H]
+\centering\small
+\caption{Recursão mês a mês: opções $F(j-1) + c(j,t)$ para o último pedido no mês $j$, em R\$. Em negrito, a escolhida.}\label{tab:26}
+\begin{tabular}{llrl}
+\toprule
+Mês $t$ & Opções & $F(t)$ & Último pedido \\
+\midrule
+1 & $j = 1$: 0 + 500 = \textbf{500} & 500 & mês 1 \\
+2 & $j = 1$: não cabe; $j = 2$: 500 + 500 = \textbf{1.000} & 1.000 & mês 2 \\
+3 & $j = 2$: 500 + 625 = \textbf{1.125}; $j = 3$: 1.000 + 500 = 1.500 & 1.125 & mês 2 \\
+4 & $j = 3$: 1.000 + 875 = 1.875; $j = 4$: 1.125 + 500 = \textbf{1.625} & 1.625 & mês 4 \\
+5 & $j = 3$: 2.125; $j = 4$: 1.125 + 625 = \textbf{1.750}; $j = 5$: 2.125 & 1.750 & mês 4 \\
+6 & $j = 4$: 1.125 + 875 = \textbf{2.000}; $j = 5$: 2.250; $j = 6$: 2.250 & 2.000 & mês 4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+No mês 1 só existe uma opção: o pedido obrigatório, R\$~500. No mês 2, cobrir os dois meses com um pedido só exigiria 600 unidades, que não cabem. Sobra pedir de novo, e $F(2)$ = R\$~1.000.
+
+No mês 3 aparece a primeira escolha de verdade. O último pedido pode ser no mês 2, cobrindo os meses 2 e 3, por $F(1) + 625$ = R\$~1.125. Ou no mês 3, por $F(2) + 500$ = R\$~1.500. Fica a primeira opção.
+
+Seguindo assim até o mês 6, o melhor custo é $F(6)$ = R\$~2.000, com o último pedido no mês 4. Para montar o plano, basta voltar pela tabela. O pedido do mês 4 cobre os meses 4 a 6, e antes dele vem o melhor plano até o mês 3, com o último pedido no mês 2. Antes desse vem o pedido do mês 1.
+
+O resultado é o mesmo do branch and bound: 400, 300 e 500 unidades nos meses 1, 2 e 4, por R\$~2.000.
+
+
+\section{Sem o limite do armazém}
+Sem o limite de espaço, o pedido de 700 unidades no mês 1 volta a valer, por R\$~1.000, e $F(3)$ cai de R\$~1.125 para R\$~1.000. O plano ótimo passa a ter só dois pedidos, de 700 e 500 unidades, por R\$~1.875.
+
+É o mesmo valor que o tema 05 encontrou para um armazém de 1.400~m². Na programação dinâmica, a mudança é só tirar ou incluir uma ligação na rede. O resto da conta é igual.
+
+
+\section{Quanto trabalho cada método dá}
+\begin{table}[H]
+\centering\small
+\caption{Três caminhos para o mesmo plano.}\label{tab:35}
+\begin{tabular}{llrr}
+\toprule
+Método & O que é calculado & Quantidade & Custo encontrado \\
+\midrule
+Testar todas as combinações & planos completos & 32 & R\$~2.000 \\
+Branch and bound (tema 05) & problemas lineares & 5 & R\$~2.000 \\
+\textbf{Programação dinâmica} & \textbf{custos de bloco (somas)} & \textbf{12} & \textbf{R\$~2.000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+Os três métodos chegam ao mesmo plano, mas por caminhos de tamanhos diferentes. Testar todas as combinações exige 32 planos. O branch and bound resolveu cinco problemas lineares. A programação dinâmica fez 12 contas de bloco, cada uma uma soma simples.
+
+A diferença aparece quando o horizonte cresce. O número de combinações de meses dobra a cada mês. O número de blocos cresce com o quadrado do número de meses.
+
+\begin{table}[H]
+\centering\small
+\caption{Quanto o trabalho cresce com o horizonte, sem limite de espaço.}\label{tab:38}
+\begin{tabular}{lrr}
+\toprule
+Horizonte & Combinações de meses com pedido & Blocos da programação dinâmica \\
+\midrule
+6~meses & 32 & 21 \\
+12~meses & 2.048 & 78 \\
+36~meses & 34.359.738.368 & 666 \\
+120~meses & $6{,}6 \times 10^{35}$ & 7.260 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Com três anos de planejamento, são mais de 34 bilhões de combinações e só 666 blocos.
+
+Há ainda um ganho que vem de graça. A tabela guarda $F(t)$ para todos os meses, ou seja, o melhor plano para qualquer horizonte de 1 a 6~meses. Se o planejamento fosse só até o mês 4, a resposta já estaria lá: R\$~1.625.
+
+
+\section{Quando a propriedade deixa de valer}
+Tudo isso depende da propriedade dos blocos inteiros. Ela vale com o limite do armazém, mas não vale com qualquer limite.
+
+Suponha que o fornecedor entregue no máximo 450 unidades por pedido. Usando só blocos inteiros, o melhor plano custa R\$~2.250. Só que existe um plano melhor, de R\$~2.125: 400 unidades no mês 1, 350 no mês 2 e 450 no mês 4. Quando o pedido do mês 4 chega, ainda sobram 50 unidades do pedido anterior. É exatamente o que a propriedade dizia que nunca compensa.
+
+A propriedade falha porque o limite agora é sobre o tamanho de cada pedido. Trazer as 50 unidades no pedido seguinte exigiria um pedido de 500, acima do que o fornecedor entrega.
+
+A programação dinâmica continua funcionando, mas a etapa precisa guardar mais informação. Em vez de ``o estoque zerou no fim do mês $t$'', o estado passa a ser o estoque no fim do mês, que pode ir de 0 a 500 unidades. São 501 estados por mês em vez de um. Foi assim que encontrei o plano de R\$~2.125, e a mesma conta, sem o limite do fornecedor, confirma os R\$~2.000.
+
+Esse é o ponto fraco do método. Com os três produtos do tema 04 dividindo o armazém, o estado seria a combinação dos três estoques que cabem em 1.000~m², mais de 167 milhões de estados por mês. Bellman chamou esse crescimento de maldição da dimensionalidade.
+
+
+\section{Fechamento}
+A programação dinâmica resolve um problema em etapas e guarda o melhor resultado de cada uma, para que as etapas seguintes só precisem consultá-lo. No planejamento de pedidos, a propriedade dos blocos inteiros reduz cada etapa a poucas comparações, e o trabalho cresce com o quadrado do horizonte, não exponencialmente.
+
+O preço é depender da estrutura do problema. Quando ela se perde, o estado cresce, e com vários produtos pode ficar grande demais.
+
+Até aqui, a demanda de cada mês era conhecida. No tema seguinte ela passa a ser incerta, e a pergunta muda: quanto pedir quando não se sabe quanto vai ser vendido, e quanto estoque de segurança vale a pena guardar.
+
+
+\begin{thebibliography}{9}
+\bibitem{r0} BELLMAN, R. \emph{Dynamic programming}. Princeton: Princeton University Press, 1957.
+\bibitem{r1} FLORIAN, M.; KLEIN, M. Deterministic production planning with concave costs and capacity constraints. \emph{Management Science}, v. 18, n. 1, p. 12-20, 1971.
+\bibitem{r2} HILLIER, F. S.; LIEBERMAN, G. J. \emph{Introdução à pesquisa operacional}. 9. ed. Porto Alegre: AMGH, 2013.
+\bibitem{r3} WAGNER, H. M.; WHITIN, T. M. Dynamic version of the economic lot size model. \emph{Management Science}, v. 5, n. 1, p. 89-96, 1958.
+\end{thebibliography}
+\end{document}
